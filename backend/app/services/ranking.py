@@ -8,7 +8,11 @@ from app.services.parser import flat
 
 
 def iso(value):
-    return value.replace(tzinfo=UTC).isoformat() if not value.tzinfo else value.isoformat()
+    return (
+        value.replace(tzinfo=UTC).isoformat()
+        if not value.tzinfo
+        else value.astimezone(UTC).isoformat()
+    )
 
 
 def features(x):
