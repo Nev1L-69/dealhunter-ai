@@ -6,7 +6,7 @@ at each checkpoint and record verification separately from implementation.
 
 - [x] 1. Schema, migrations, containers and labelled German demo inventory.
 - [x] 2. Shared domain services, filters, comparable prices, scoring and REST.
-- [ ] 3. Typed FastMCP tools, both transports, client and Codex example.
+- [x] 3. Typed FastMCP tools, both transports, client and Codex example.
 - [ ] 4. Responsive application, dashboard, search, details and personal workspace.
 - [ ] 5. Bounded Responses agent, cached analysis and deterministic fallback.
 - [ ] 6. Permitted imports, saved-search monitor and opt-in Telegram.
@@ -17,3 +17,4 @@ at each checkpoint and record verification separately from implementation.
 Local environment has Python 3.12 and Node. Docker was not found on PATH.
 - 1. Migrate PostgreSQL and seed 144 labelled listings. Idempotence check passed.
 - 2. Implement REST, filters and ranking. Seven checks passed.
+- 3. Verify all 12 tools over STDIO and search over Streamable HTTP.

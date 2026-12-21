@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import select, update
 
 from app.core.db import Session
+from app.mcp_server.server import mcp
 from app.models import Call, Notification, Run, Saved, User
 from app.repositories.catalog import get
 from app.schemas.search import Preferences, Save, Search
@@ -17,7 +18,8 @@ from app.services.ranking import iso
 
 @asynccontextmanager
 async def lifespan(app):
-    yield
+    async with mcp.session_manager.run():
+        yield
 
 
 app = FastAPI(title="DealHunter AI", lifespan=lifespan)
@@ -169,3 +171,6 @@ def toggle(key: int, active: bool):
 def remove(key: int):
     with Session.begin() as db:
         return svc.remove(db, key)
+
+
+app.mount("/", mcp.streamable_http_app())

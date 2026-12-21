@@ -1,0 +1,9 @@
+# Windows. Change the path to your checkout. The API container must be running.
+[mcp_servers.dealhunter]
+command = "docker"
+args = ["compose", "-f", 'C:\Projects\dealhunter-ai\docker-compose.yml', "exec", "-T", "api", "python", "-m", "app.mcp_server.server"]
+startup_timeout_sec = 30
+
+# Alternatively, replace the whole section above with:
+# [mcp_servers.dealhunter]
+# url = "http://127.0.0.1:8000/mcp"
