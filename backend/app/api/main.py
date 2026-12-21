@@ -11,15 +11,18 @@ from app.agents.runner import run
 from app.core.db import Session
 from app.mcp_server.server import mcp
 from app.models import Call, Notification, Run, Saved, User
+from app.providers.imports import ImportRequest, ingest
 from app.repositories.catalog import get
 from app.schemas.search import Preferences, Save, Search
 from app.services import catalog as svc
 from app.services.ranking import iso
+from app.workers.jobs import jobs
+from app.workers.monitor import scan
 
 
 @asynccontextmanager
 async def lifespan(app):
-    async with mcp.session_manager.run():
+    async with mcp.session_manager.run(), jobs():
         yield
 
 
@@ -172,6 +175,14 @@ def toggle(key: int, active: bool):
 def remove(key: int):
     with Session.begin() as db:
         return svc.remove(db, key)
+
+
+@app.post("/api/import")
+def import_listings(data: ImportRequest):
+    with Session.begin() as db:
+        result = ingest(db, data)
+        scan(db)
+        return result
 
 
 @app.post("/api/agent")

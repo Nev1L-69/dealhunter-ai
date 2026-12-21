@@ -31,3 +31,13 @@ def reset():
 def db():
     with Session.begin() as s:
         yield s
+
+
+@pytest.fixture(scope="session")
+def client():
+    from fastapi.testclient import TestClient
+
+    from app.api.main import app
+
+    with TestClient(app) as c:
+        yield c

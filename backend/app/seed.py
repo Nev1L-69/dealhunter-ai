@@ -3,6 +3,7 @@ from sqlalchemy import select
 from app.core.db import Session
 from app.models import Listing, Saved, User
 from app.providers.demo import PRODUCTS, DemoProvider
+from app.workers.monitor import scan
 
 
 def seed(db):
@@ -20,6 +21,8 @@ def seed(db):
             )
     if not db.scalar(select(Listing.id).where(Listing.source == "demo").limit(1)):
         db.add_all(DemoProvider().listings())
+        db.flush()
+        scan(db, baseline=True)
     db.flush()
 
 

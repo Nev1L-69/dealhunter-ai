@@ -51,6 +51,8 @@ def saved(db):
 
 
 def save(db, data):
+    from app.workers.monitor import scan
+
     f = data.filters.model_dump(exclude_none=True)
     for entry in saved(db):
         if entry["filters"] == f and entry["name"] == data.name and entry["target"] == data.target:
@@ -58,6 +60,7 @@ def save(db, data):
     x = Saved(name=data.name, filters=f, target=data.target)
     db.add(x)
     db.flush()
+    scan(db, baseline=True, only=x)
     return saved(db)[0]
 
 

@@ -1,7 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app.api.main import app
 from app.repositories.catalog import inventory
 from app.schemas.search import Search
 from app.services.catalog import search
@@ -58,18 +56,18 @@ def test_filter(db):
     )
 
 
-def test_rest():
-    with TestClient(app) as c:
-        assert c.get("/api/health").json()["ready"]
-        assert (
-            c.post("/api/search", json={"filters": {"min_price": 50, "max_price": 10}}).status_code
-            == 422
-        )
-        assert c.get("/api/listings/10000").status_code == 404
-        assert len(c.get("/api/listings/1").json()["history"]) > 1
-        assert c.put("/api/favorites/1", json={}).json()["ids"] == [1]
-        assert c.put("/api/favorites/1", json={}).json()["ids"] == [1]
-        key = c.post("/api/saved", json={"name": "Test", "filters": {}}).json()["id"]
-        assert c.delete(f"/api/saved/{key}").json()["deleted"] == key
-        assert c.get("/api/workspace").json()["total"] == 144
-        assert c.get("/api/workspace", headers={"Origin": "http://evil.example"}).status_code == 403
+def test_rest(client):
+    c = client
+    assert c.get("/api/health").json()["ready"]
+    assert (
+        c.post("/api/search", json={"filters": {"min_price": 50, "max_price": 10}}).status_code
+        == 422
+    )
+    assert c.get("/api/listings/10000").status_code == 404
+    assert len(c.get("/api/listings/1").json()["history"]) > 1
+    assert c.put("/api/favorites/1", json={}).json()["ids"] == [1]
+    assert c.put("/api/favorites/1", json={}).json()["ids"] == [1]
+    key = c.post("/api/saved", json={"name": "Test", "filters": {}}).json()["id"]
+    assert c.delete(f"/api/saved/{key}").json()["deleted"] == key
+    assert c.get("/api/workspace").json()["total"] == 144
+    assert c.get("/api/workspace", headers={"Origin": "http://evil.example"}).status_code == 403
