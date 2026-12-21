@@ -5,7 +5,7 @@ results, a saved alert, price history and a real MCP client session. Run tests
 at each checkpoint and record verification separately from implementation.
 
 - [x] 1. Schema, migrations, containers and labelled German demo inventory.
-- [ ] 2. Shared domain services, filters, comparable prices, scoring and REST.
+- [x] 2. Shared domain services, filters, comparable prices, scoring and REST.
 - [ ] 3. Typed FastMCP tools, both transports, client and Codex example.
 - [ ] 4. Responsive application, dashboard, search, details and personal workspace.
 - [ ] 5. Bounded Responses agent, cached analysis and deterministic fallback.
@@ -16,3 +16,4 @@ at each checkpoint and record verification separately from implementation.
 
 Local environment has Python 3.12 and Node. Docker was not found on PATH.
 - 1. Migrate PostgreSQL and seed 144 labelled listings. Idempotence check passed.
+- 2. Implement REST, filters and ranking. Seven checks passed.

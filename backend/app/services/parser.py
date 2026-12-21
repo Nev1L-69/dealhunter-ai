@@ -1,0 +1,125 @@
+import re
+
+from app.providers.demo import CITIES, PRODUCTS
+from app.schemas.search import Filters
+
+
+def flat(s):
+    return re.sub(r"[\s\-·.,]+", "", s.casefold())
+
+
+ALIASES = {
+    "Wien": ["vienna", "вене", "вена", "вену"],
+    "Graz": ["грац", "граце"],
+    "Linz": ["линц", "линце"],
+    "Salzburg": ["зальцбург", "зальцбурге"],
+    "Innsbruck": ["инсбрук", "инсбруке"],
+}
+TYPES = {
+    "Laptop": ["ноутбук", "ноутбуки", "notebook", "laptop"],
+    "Kamera": ["камера", "камеру", "camera", "фотоаппарат"],
+    "Audio": ["headphones", "наушники", "kopfhörer"],
+    "Smartphone": ["phone", "телефон", "смартфон"],
+    "Fahrrad": ["велосипед", "bike", "gravelbike"],
+    "Konsole": ["консоль", "console"],
+    "Uhr": ["часы", "smartwatch"],
+    "Küche": ["кофемашина", "kaffeevollautomat", "espresso"],
+}
+
+
+def detect(s, words):
+    for name, aliases in words.items():
+        for w in [name.lower(), *aliases]:
+            if re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", s.lower()):
+                return name
+    return None
+
+
+def city(s):
+    return detect(s, {n: ALIASES.get(n, []) for n in CITIES})
+
+
+def parse(query: str, manual: Filters | None = None) -> Filters:
+    s = query.lower().replace("гб", "gb").replace("макбук", "macbook").replace("айфон", "iphone")
+    d = {}
+    if c := city(s):
+        d["city"] = c
+    if t := detect(s, TYPES):
+        d["category"] = t
+    if m := re.search(r"(\d{1,4})\s*(км|km)", s):
+        d["radius_km"] = int(m[1])
+    for key, prefix in [
+        ("min_price", r"от|ab|from|over|mindestens|min|>"),
+        ("max_price", r"до|bis(?: zu)?|under|up to|below|max(?:imum)?\.?|<"),
+    ]:
+        if m := re.search(
+            r"(?<!\w)(?:" + prefix + r")\s*€?\s*(\d+(?:[,.]\d{1,2})?)\b(?!\s*(?:км|km|gb))", s
+        ):
+            d[key] = float(m[1].replace(",", "."))
+    if "max_price" not in d and "min_price" not in d:
+        if m := re.search(r"(\d+)\s*(?:€|eur|евро)|€\s*(\d+)", s):
+            d["max_price"] = float(m[1] or m[2])
+    if re.search("самовывоз|abholung|pickup only|без доставки|kein versand", s):
+        d["delivery_available"] = False
+    elif re.search("достав|versand|shipping|delivery", s):
+        d["delivery_available"] = True
+    if re.search(r"\b(new|neu|новый|новое)\b", s):
+        d["condition"] = "new"
+    if re.search("wie neu|excellent|sehr gut|отличн", s):
+        d["condition"] = "excellent"
+    required = []
+    for n, unit in re.findall(r"(\d+)\s*gb\s*(ram|ssd)?", s):
+        required.append(f"{n} GB {unit}".strip())
+    if re.search(r"хорош\w* (?:аккум|батар)|good battery|gut\w* akku", s):
+        required.append("battery>=85")
+    if re.search(
+        r"без (?:поврежд|дефект|царапин)|unbeschädigt|ohne (?:schäden|kratzer|defekt)|(?:without|no) damage",
+        s,
+    ):
+        required.append("undamaged")
+        d["excluded_features"] = ["damage"]
+    for token in ["anc", "bluetooth", "gps", "oled", "5g"]:
+        if re.search(r"\b" + token + r"\b", s):
+            if re.search(r"(?:без|ohne|without) " + token, s):
+                d.setdefault("excluded_features", []).append(token)
+            else:
+                required.append(token)
+    if required:
+        d["required_features"] = required
+    for _, brand, model, *_ in PRODUCTS:
+        if (
+            flat(model) in flat(s)
+            or (model == "PlayStation 5" and "ps5" in s)
+            or (model == "Alpha 7 III" and "a7iii" in flat(s))
+        ):
+            d.update(brand=brand, model=model)
+            break
+        if brand.lower() in s:
+            d["brand"] = brand
+    if not d.get("model"):
+        if m := re.search(
+            r"\b(macbook(?: air| pro)?(?: m\d)?|iphone(?: \d+(?: pro)?)?|switch|nuroad|playstation|magnifica)\b",
+            s,
+        ):
+            d["model"] = m[1]
+        elif (
+            not d.get("category")
+            and not d.get("brand")
+            or re.search(r"\b(?:m[1-9]|galaxy|thinkpad)\b", s)
+        ):
+            clean = re.split(
+                r"\s+(?:до|от|в|in|bis|under|up to|below|with|mit|без|с|ab|for|€|\d+ ?(?:€|eur|евро))\s*",
+                s,
+            )[0]
+            clean = re.sub(
+                r"^(?:(?:найди|ищу|покажи|find|me|a|an|suche|finde|ein|eine|пожалуйста)\s+)+",
+                "",
+                clean,
+            ).strip()
+            if clean and not (
+                city(clean) or re.match(r"^(до|от|до |bis|under|в |in |max|ab|€|\d+)", clean)
+            ):
+                d["model"] = clean[:100]
+    if manual:
+        d.update(manual.model_dump(exclude_unset=True, exclude_none=True))
+    return Filters.model_validate(d)
