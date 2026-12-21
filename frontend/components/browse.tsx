@@ -488,10 +488,13 @@ export function Search() {
   const editor = useRef<HTMLFormElement>(null);
   const selected = results?.filters || filters;
   const [editing, edit] = useState(false);
-  const current = editing ? f : selected;
+  const current = editing ? f : value === query ? selected : {};
   function submit() {
     setView("");
-    search(value, editing ? f : {});
+    if (editing && query === value && results) {
+      set("");
+      search("", f);
+    } else search(value, editing ? f : value === query ? filters : {});
     edit(false);
     save(false);
   }
@@ -560,10 +563,19 @@ export function Search() {
           {t("Сбросить", "Reset", "Löschen")}
         </Button>
         <div className="flex-1" />
-        <Button variant="outline" onClick={() => save(!saving)}>
-          <Bookmark />
-          {t("Сохранить поиск", "Save search", "Suche speichern")}
-        </Button>
+        {!view && (
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              if (!saving && value && (value !== query || !results)) submit();
+              save(!saving);
+            }}
+          >
+            <Bookmark />
+            {t("Сохранить поиск", "Save search", "Suche speichern")}
+          </Button>
+        )}
       </div>
       {expand && (
         <section className="panel formgrid">
@@ -657,7 +669,7 @@ export function Search() {
           </Button>
         </section>
       )}
-      {saving && (
+      {saving && !pending && !error && (
         <form
           ref={editor}
           className="panel formgrid"
@@ -707,7 +719,12 @@ export function Search() {
               : view
                 ? t("Новые объявления", "New listings", "Neue Anzeigen")
                 : t("Результаты", "Results", "Ergebnisse")}{" "}
-          <span>{sorted.length}</span>
+          <span>
+            {sorted.length}
+            {!view && results && results.total > sorted.length
+              ? " / " + results.total
+              : ""}
+          </span>
         </h2>
         <select
           className="sort"
@@ -734,7 +751,15 @@ export function Search() {
           ]
             .filter(Boolean)
             .map((tag, i) => (
-              <span key={i}>{tag==="battery>=85"?t("Аккумулятор ≥ 85%","Battery ≥ 85%","Akku ≥ 85%"):tag==="undamaged"?t("Без повреждений","Undamaged","Unbeschädigt"):tag==="local"?t("Локальный поиск","Local search","Lokale Suche"):tag}</span>
+              <span key={i}>
+                {tag === "battery>=85"
+                  ? t("Аккумулятор ≥ 85%", "Battery ≥ 85%", "Akku ≥ 85%")
+                  : tag === "undamaged"
+                    ? t("Без повреждений", "Undamaged", "Unbeschädigt")
+                    : tag === "local"
+                      ? t("Локальный поиск", "Local search", "Lokale Suche")
+                      : tag}
+              </span>
             ))}
         </div>
       )}

@@ -386,6 +386,7 @@ select option {
 .prompt input {
   flex: 1;
   min-width: 0;
+  text-overflow: ellipsis;
   font-size: 15px;
   letter-spacing: -0.018em;
   outline: none;

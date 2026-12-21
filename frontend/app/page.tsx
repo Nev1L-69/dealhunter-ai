@@ -4,6 +4,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
   useMutation,
 } from "@tanstack/react-query";
 import {
@@ -53,6 +54,7 @@ function go(path: string) {
   window.scrollTo(0, 0);
 }
 function App() {
+  const cache = useQueryClient();
   const workspace = useQuery({
     queryKey: ["workspace"],
     queryFn: () => api<Workspace>("workspace"),
@@ -75,12 +77,15 @@ function App() {
   const toast = (message: string, bad = false) => setNotice({ message, bad });
   const lookup = useMutation({
     mutationFn: ({ query, filters }: { query: string; filters: Filters }) =>
-      api<Results>("agent", "POST", { query, filters, limit: 160 }),
+      api<Results>("agent", "POST", { query, filters, limit: 200 }),
   });
   function search(query: string, filters: Filters = {}) {
     lookup.mutate({ query, filters });
     go("search");
   }
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [path]);
   useEffect(() => {
     const saved = localStorage.getItem("dh-theme");
     const items = JSON.parse(localStorage.getItem("dh-compare") || "[]");
@@ -135,7 +140,14 @@ function App() {
   const task: Task = async (url, method = "PUT", body, message) => {
     try {
       await api(url, method, body);
-      await client.invalidateQueries({ queryKey: ["workspace"] });
+      await cache.invalidateQueries({ queryKey: ["workspace"] });
+      if (url.startsWith("import") || url === "preferences") {
+        lookup.reset();
+        await cache.invalidateQueries({
+          queryKey: ["item"],
+          refetchType: "none",
+        });
+      }
       if (message) toast(message);
       return true;
     } catch {

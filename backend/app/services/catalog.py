@@ -4,20 +4,27 @@ from app.models import Favorite, Listing, Saved, User
 from app.repositories.catalog import get, inventory
 from app.schemas.search import Filters, Preferences
 from app.services.parser import parse
-from app.services.ranking import describe, iso, matches
+from app.services.ranking import comparable, describe, iso, matches
 
 
 def preferences(db):
     return Preferences.model_validate(get(db, User, 1).prefs)
 
 
-def search(db, request):
+def search(db, request, *, workspace=False):
     f = parse(request.query, request.filters)
     home = preferences(db).city
     pool = inventory(db)
-    rows = [describe(x, pool, f, home) for x in pool if matches(x, f)]
+    groups = {}
+    for x in pool:
+        groups.setdefault(comparable(x), []).append(x)
+    rows = [describe(x, groups[comparable(x)], f, home) for x in pool if matches(x, f)]
     rows.sort(key=lambda i: (i["score"], i["updated"]), reverse=True)
-    return {"items": rows[: request.limit], "total": len(rows), "filters": f.model_dump()}
+    return {
+        "items": rows if workspace else rows[: request.limit],
+        "total": len(rows),
+        "filters": f.model_dump(),
+    }
 
 
 def detail(db, key, f=None):

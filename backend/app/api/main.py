@@ -10,7 +10,7 @@ from sqlalchemy import select, update
 from app.agents.runner import run
 from app.core.db import Session
 from app.mcp_server.server import mcp
-from app.models import Call, Notification, Run, Saved, User
+from app.models import Call, Listing, Notification, Run, Saved, User
 from app.providers.imports import ImportRequest, ingest
 from app.repositories.catalog import get
 from app.schemas.search import Preferences, Save, Search
@@ -48,6 +48,8 @@ async def local(request: Request, call_next):
         return JSONResponse({"error": "Expected JSON"}, 415)
     if int(request.headers.get("content-length", 0)) > 1000000:
         return JSONResponse({"error": "Too large"}, 413)
+    if request.method in ("POST", "PUT", "PATCH") and "content-length" not in request.headers:
+        return JSONResponse({"error": "Content-Length required"}, 411)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
@@ -92,7 +94,7 @@ def draft(key: int):
 @app.get("/api/workspace")
 def workspace():
     with Session() as db:
-        data = svc.search(db, Search(limit=200))
+        data = svc.search(db, Search(), workspace=True)
         alerts = [
             dict(
                 id=x.id,
@@ -112,7 +114,10 @@ def workspace():
             saved=svc.saved(db),
             notifications=alerts,
             ai_ready=bool(os.getenv("OPENAI_API_KEY") and os.getenv("ENABLE_OPENAI") == "1"),
-            telegram_ready=bool(os.getenv("TELEGRAM_CHAT_ID") and os.getenv("TELEGRAM_BOT_TOKEN")),
+            telegram_ready=bool(
+                os.getenv("TELEGRAM_CHAT_ID", "").isdecimal()
+                and ":" in os.getenv("TELEGRAM_BOT_TOKEN", "")
+            ),
         )
 
 
@@ -188,6 +193,16 @@ def import_listings(data: ImportRequest):
 @app.post("/api/agent")
 async def agent(data: Search):
     return await run(data)
+
+
+@app.delete("/api/import/{key}")
+def delete_import(key: int):
+    with Session.begin() as db:
+        x = get(db, Listing, key)
+        if x.source == "demo":
+            raise ValueError("Protected demo record")
+        db.delete(x)
+        return {"deleted": key}
 
 
 app.mount("/", mcp.streamable_http_app())

@@ -105,12 +105,15 @@ def extract(e: Entry):
     delivery = (
         e.delivery
         if e.delivery is not None
-        else bool(
+        else "kein versand" not in lower
+        and bool(
             re.search(r"versand möglich|lieferung möglich|inkl\. versand|shipping available", lower)
         )
     )
     negative = re.sub(
-        r"(?:keine?|ohne) (?:schäden|kratzer|mängel|defekte?)|nicht beschädigt", "", lower
+        r"\b(?:keine?|ohne) (?:schäden|kratzer|mängel|defekte?)|nicht beschädigt|unbeschädigt",
+        "",
+        lower,
     )
     damage = (
         "yes"
@@ -139,7 +142,7 @@ def extract(e: Entry):
     identity = (
         (canonical[1] if canonical else e.url)
         or e.external_id
-        or flat(e.title + "|" + e.city + "|" + e.spec)
+        or flat(e.title + "|" + e.city + "|" + attrs.get("spec", ""))
     )
     return Listing(
         source=source,

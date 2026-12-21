@@ -3,6 +3,7 @@ import os
 
 from aiogram import Bot, Dispatcher
 from aiogram.types import Message
+from aiogram.utils.token import TokenValidationError
 from sqlalchemy import select
 
 from app.core.db import Session
@@ -116,5 +117,5 @@ def configured_bot():
     logging.getLogger("aiogram").setLevel(logging.CRITICAL)
     try:
         return Bot(token), int(chat_id)
-    except ValueError:
+    except (ValueError, TokenValidationError):
         return None, None

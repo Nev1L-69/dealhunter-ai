@@ -10,7 +10,7 @@ at each checkpoint and record verification separately from implementation.
 - [x] 4. Responsive application, dashboard, search, details and personal workspace.
 - [x] 5. Bounded Responses agent, cached analysis and deterministic fallback.
 - [x] 6. Permitted imports, saved-search monitor and opt-in Telegram.
-- [ ] 7. Integration and browser checks, security review, English portfolio and CI.
+- [x] 7. Integration and browser checks, security review, English portfolio and CI.
 
 ## Verification notes
 
@@ -21,3 +21,11 @@ Local environment has Python 3.12 and Node. Docker was not found on PATH.
 - 4. Build responsive workspace. TypeScript, ESLint and Playwright search at 390px passed.
 - 5. Exercise HTTP agent on PostgreSQL and mock Responses isolation and cache. Nine tests passed.
 - 6. Add personal imports, monitoring and Telegram. 18 tests passed with simulated sends.
+- 7. 22 tests passed, including OpenAI SDK requests through a mock transport.
+  Ruff, TypeScript, ESLint, a production build and the Windows launcher passed.
+  Playwright covered desktop and mobile, both themes, all three UI languages,
+  search, filtering, price changes, target alerts, saved searches and comparison.
+  Codex CLI discovered 12 tools and completed a search through an isolated HTTP registration.
+  GitHub Actions built the Compose stack and verified PostgreSQL, the UI proxy and MCP.
+  No live OpenAI charges or Telegram messages were initiated. The data source
+  for real offers is explicit personal import. Direct marketplace crawling is excluded.

@@ -138,7 +138,8 @@ export function Compare() {
   );
 }
 export function Details({ id }: { id: number }) {
-  const { t, data, results, compare, toggleCompare, items, toast } = useStore();
+  const { t, data, results, compare, toggleCompare, items, toast, task, go } =
+    useStore();
   const detail = useQuery({
     queryKey: ["item", id],
     queryFn: () => api<Listing>("listings/" + id),
@@ -167,7 +168,13 @@ export function Details({ id }: { id: number }) {
     t("Все фильтры пройдены", "All filters passed", "Alle Filter erfüllt"),
     condition(x.condition, t),
     km == null ? "—" : x.parts.distance[2].origin + " · " + km + " km",
-    x.parts.confidence[2].fields + "/5 · " + x.market.confidence,
+    x.parts.confidence[2].fields +
+      "/5 · " +
+      (x.market.confidence === "high"
+        ? t("высокая уверенность", "high confidence", "hohe Sicherheit")
+        : x.market.confidence === "medium"
+          ? t("средняя уверенность", "medium confidence", "mittlere Sicherheit")
+          : t("низкая уверенность", "low confidence", "geringe Sicherheit")),
   ];
   return (
     <>
@@ -210,6 +217,7 @@ export function Details({ id }: { id: number }) {
                     strokeDasharray="4 4"
                   />
                   <XAxis
+                    stroke="var(--muted)"
                     dataKey="day"
                     tickFormatter={(v) => String(v).split(",")[0]}
                     fontSize={11}
@@ -218,6 +226,7 @@ export function Details({ id }: { id: number }) {
                     axisLine={false}
                   />
                   <YAxis
+                    stroke="var(--muted)"
                     width={55}
                     fontSize={11}
                     domain={["auto", "auto"]}
@@ -303,6 +312,31 @@ export function Details({ id }: { id: number }) {
               </a>
             )}
           </div>
+          {x.source !== "demo" && (
+            <Button
+              className="mb-4 text-red-500"
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                if (
+                  !confirm(
+                    t(
+                      "Удалить импорт и историю цен?",
+                      "Delete this import and its price history?",
+                      "Import und Preisverlauf entfernen?",
+                    ),
+                  )
+                )
+                  return;
+                if (await task("import/" + id, "DELETE")) {
+                  if (compare.includes(id)) toggleCompare(id);
+                  go("overview");
+                }
+              }}
+            >
+              {t("Удалить объявление", "Delete import", "Import löschen")}
+            </Button>
+          )}
           {draft && (
             <div className="panel mb-4">
               <p>{draft}</p>
@@ -517,14 +551,26 @@ export function SettingsPage() {
         </p>
         <div className="tools">
           <Button
-            onClick={() =>
-              task(
+            onClick={() => {
+              if (
+                ((prefs.telegram && !data.prefs.telegram) ||
+                  (prefs.ai && !data.prefs.ai)) &&
+                !confirm(
+                  t(
+                    "Разрешить отправку данных в выбранные внешние сервисы?",
+                    "Allow data sharing with the selected services?",
+                    "Datenübertragung an gewählte Dienste erlauben?",
+                  ),
+                )
+              )
+                return;
+              return task(
                 "preferences",
                 "PUT",
                 prefs,
                 t("Сохранено", "Saved", "Gespeichert"),
-              )
-            }
+              );
+            }}
           >
             {t("Сохранить", "Save", "Speichern")}
           </Button>

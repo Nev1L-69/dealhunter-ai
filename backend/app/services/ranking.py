@@ -1,4 +1,5 @@
 import math
+import re
 from datetime import UTC
 from statistics import median
 
@@ -72,6 +73,12 @@ def matches(x, f):
             return a.get("damage") == "no"
         if k == "damage":
             return a.get("damage") == "yes"
+        if re.fullmatch(r"\d+(?:gb|tb)(?:ram|ssd)?", k):
+            sizes = re.findall(
+                r"(?<!\d)\d+\s*(?:gb|tb)(?:\s*(?:ram|ssd))?",
+                (x.title + " " + a.get("spec", "") + " " + x.description).lower(),
+            )
+            return any(flat(size).startswith(k) for size in sizes)
         return k in flat(x.title + " " + a.get("spec", "") + " " + x.description)
 
     return all(map(has, f.required_features)) and not any(map(has, f.excluded_features))

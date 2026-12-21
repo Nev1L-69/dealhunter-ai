@@ -10,6 +10,7 @@ from app.agents.llm import Extractor
 from app.core.db import Session
 from app.mcp_client.client import AgentClient, connect
 from app.models import Run, now
+from app.providers.demo import PRODUCTS
 from app.schemas.search import Filters, Search
 from app.services.catalog import preferences, search
 from app.services.parser import parse
@@ -21,6 +22,8 @@ async def workflow(req, session, ai=None):
     if ai and req.query:
         remote = await ai.criteria(req.query)
         values = remote.model_dump(exclude_none=True)
+        if parsed.model in {row[2] for row in PRODUCTS}:
+            values.update(brand=parsed.brand, model=parsed.model)
         # Hard price/location and user-selected filters remain authoritative.
         for key in [
             "min_price",
