@@ -75,7 +75,7 @@ function App() {
   const toast = (message: string, bad = false) => setNotice({ message, bad });
   const lookup = useMutation({
     mutationFn: ({ query, filters }: { query: string; filters: Filters }) =>
-      api<Results>("search", "POST", { query, filters, limit: 160 }),
+      api<Results>("agent", "POST", { query, filters, limit: 160 }),
   });
   function search(query: string, filters: Filters = {}) {
     lookup.mutate({ query, filters });

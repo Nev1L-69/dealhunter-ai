@@ -5,7 +5,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
 from app.core.db import Session
-from app.models import Call
+from app.models import Call, Run
 from app.schemas.search import Filters, Save, Search
 from app.services import catalog as svc
 
@@ -32,9 +32,14 @@ def execute(tool, action):
         data = {"error": "invalid_parameters"}
     except Exception:
         data = {"error": "operation_failed"}
+    request = mcp.get_context().request_context.request
+    header = request.headers.get("x-run", "") if request else ""
     with Session.begin() as db:
         db.add(
             Call(
+                run_id=int(header)
+                if header.isdecimal() and len(header) < 10 and db.get(Run, int(header))
+                else None,
                 tool=tool,
                 duration_ms=round((perf_counter() - start) * 1000),
                 status="error" if "error" in data else "ok",

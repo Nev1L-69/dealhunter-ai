@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import select, update
 
+from app.agents.runner import run
 from app.core.db import Session
 from app.mcp_server.server import mcp
 from app.models import Call, Notification, Run, Saved, User
@@ -171,6 +172,11 @@ def toggle(key: int, active: bool):
 def remove(key: int):
     with Session.begin() as db:
         return svc.remove(db, key)
+
+
+@app.post("/api/agent")
+async def agent(data: Search):
+    return await run(data)
 
 
 app.mount("/", mcp.streamable_http_app())

@@ -2,6 +2,7 @@ import asyncio
 import os
 from contextlib import asynccontextmanager
 
+import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -18,9 +19,12 @@ READ_ONLY = frozenset(
 
 
 @asynccontextmanager
-async def connect():
+async def connect(run_id=None):
     async with (
-        streamable_http_client(os.getenv("MCP_URL", "http://127.0.0.1:8000/mcp")) as (r, w, _),
+        httpx.AsyncClient(headers={"X-Run": str(run_id)}, timeout=8, trust_env=False) as http,
+        streamable_http_client(
+            os.getenv("MCP_URL", "http://127.0.0.1:8000/mcp"), http_client=http
+        ) as (r, w, _),
         ClientSession(r, w) as session,
     ):
         await session.initialize()

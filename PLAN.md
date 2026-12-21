@@ -8,7 +8,7 @@ at each checkpoint and record verification separately from implementation.
 - [x] 2. Shared domain services, filters, comparable prices, scoring and REST.
 - [x] 3. Typed FastMCP tools, both transports, client and Codex example.
 - [x] 4. Responsive application, dashboard, search, details and personal workspace.
-- [ ] 5. Bounded Responses agent, cached analysis and deterministic fallback.
+- [x] 5. Bounded Responses agent, cached analysis and deterministic fallback.
 - [ ] 6. Permitted imports, saved-search monitor and opt-in Telegram.
 - [ ] 7. Integration and browser checks, security review, English portfolio and CI.
 
@@ -19,3 +19,4 @@ Local environment has Python 3.12 and Node. Docker was not found on PATH.
 - 2. Implement REST, filters and ranking. Seven checks passed.
 - 3. Verify all 12 tools over STDIO and search over Streamable HTTP.
 - 4. Build responsive workspace. TypeScript, ESLint and Playwright search at 390px passed.
+- 5. Exercise HTTP agent on PostgreSQL and mock Responses isolation and cache. Nine tests passed.
