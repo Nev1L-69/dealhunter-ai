@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dealhunter
+      POSTGRES_DB: dealhunter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U dealhunter -d dealhunter"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://dealhunter:${POSTGRES_PASSWORD:-local-demo}@db:5432/dealhunter
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ENABLE_OPENAI: ${ENABLE_OPENAI:-0}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      MCP_URL: http://127.0.0.1:8000/mcp
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/api/health').raise_for_status()"]
+      interval: 5s
+      timeout: 5s
+      retries: 25
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  data:

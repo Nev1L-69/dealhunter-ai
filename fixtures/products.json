@@ -1,0 +1,83 @@
+[
+  [
+    "Laptop",
+    "Apple",
+    "MacBook Air M2",
+    "16 GB RAM · 256 GB SSD",
+    720,
+    549,
+    "Das leichte Notebook wurde fast nur im Homeoffice benutzt. Originales MagSafe-Netzteil liegt bei."
+  ],
+  [
+    "Kamera",
+    "Sony",
+    "Alpha 7 III",
+    "24 MP · FE 28–70 mm",
+    1050,
+    835,
+    "Vollformatkamera mit Kitobjektiv und zwei Akkus. Sensor ist sauber, der Autofokus funktioniert einwandfrei."
+  ],
+  [
+    "Audio",
+    "Sony",
+    "WH-1000XM5",
+    "Bluetooth · ANC",
+    229,
+    179,
+    "Schwarze Over-Ear-Kopfhörer mit Reiseetui. Die Polster sind gepflegt, Geräuschunterdrückung funktioniert."
+  ],
+  [
+    "Smartphone",
+    "Apple",
+    "iPhone 15 Pro",
+    "128 GB · Titan Blau",
+    760,
+    620,
+    "Immer mit Hülle benutzt. Frei für alle Netze, Face ID und Kameras funktionieren."
+  ],
+  [
+    "Fahrrad",
+    "Cube",
+    "Nuroad Pro",
+    "Größe M · Shimano GRX",
+    980,
+    799,
+    "Gravelbike in Salbeigrün. Bremsen frisch eingestellt, Bereifung fast neu. Probefahrt möglich."
+  ],
+  [
+    "Konsole",
+    "Sony",
+    "PlayStation 5",
+    "825 GB · Disc Edition",
+    410,
+    349,
+    "Konsole mit Laufwerk, einem DualSense und allen Kabeln. Läuft leise und zuverlässig."
+  ],
+  [
+    "Küche",
+    "DeLonghi",
+    "Magnifica S",
+    "1,8 l · 15 bar",
+    245,
+    209,
+    "Vollautomat mit Milchaufschäumer. Regelmäßig entkalkt und frisch gereinigt."
+  ],
+  [
+    "Uhr",
+    "Apple",
+    "Watch Ultra",
+    "49 mm · GPS + Cellular",
+    490,
+    429,
+    "Titangehäuse mit orangem Armband und magnetischem Ladekabel. Für Sport und Alltag."
+  ],
+  [
+    "Konsole",
+    "Nintendo",
+    "Switch OLED",
+    "64 GB · Neon",
+    225,
+    199,
+    "Mit Dock, Netzteil und beiden Joy-Cons. Display mit Schutzfolie, kein Stick-Drift."
+  ]
+]
