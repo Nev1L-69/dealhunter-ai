@@ -3,6 +3,7 @@ import re
 from app.providers.demo import CITIES, PRODUCTS
 from app.schemas.search import Filters
 from app.services.furniture import seating_category
+from app.services.keywords import interpreted, product_words, translate_product
 
 
 def flat(s):
@@ -15,6 +16,10 @@ ALIASES = {
     "Linz": ["линц", "линце"],
     "Salzburg": ["зальцбург", "зальцбурге"],
     "Innsbruck": ["инсбрук", "инсбруке"],
+    "Klagenfurt": ["клагенфурт", "клагенфурте"],
+    "St. Pölten": ["санкт-пёльтен", "санкт-пёльтене", "санкт-пельтен", "санкт-пельтене"],
+    "Baden": ["баден", "бадене"],
+    "Mödling": ["мёдлинг", "мёдлинге", "медлинг", "медлинге"],
 }
 TYPES = {
     "Laptop": ["ноутбук", "ноутбуки", "notebook", "laptop"],
@@ -46,7 +51,7 @@ def city(s):
     return detect(s, {n: ALIASES.get(n, []) for n in CITIES})
 
 
-def parse(query: str, manual: Filters | None = None) -> Filters:
+def parse(query: str, manual: Filters | None = None, *, listing=False) -> Filters:
     s = query.lower().replace("гб", "gb").replace("макбук", "macbook").replace("айфон", "iphone")
     d = {}
     if c := city(s):
@@ -57,10 +62,16 @@ def parse(query: str, manual: Filters | None = None) -> Filters:
         d["radius_km"] = int(m[1])
     for key, prefix in [
         ("min_price", r"от|ab|from|over|mindestens|min|>"),
-        ("max_price", r"до|bis(?: zu)?|under|up to|below|max(?:imum)?\.?|<"),
+        (
+            "max_price",
+            r"до|за|не дороже|не больше|максимум|бюджет|дешевле|bis(?: zu)?|under|up to|below|max(?:imum)?\.?|<",
+        ),
     ]:
         if m := re.search(
-            r"(?<!\w)(?:" + prefix + r")\s*€?\s*(\d+(?:[,.]\d{1,2})?)\b(?!\s*(?:км|km|gb))", s
+            r"(?<!\w)(?:"
+            + prefix
+            + r")\s*€?\s*(\d+(?:[,.]\d{1,2})?)\b(?!\s*(?:км|km|gb|см|мм|cm|mm))",
+            s,
         ):
             d[key] = float(m[1].replace(",", "."))
     if "max_price" not in d and "min_price" not in d:
@@ -75,9 +86,9 @@ def parse(query: str, manual: Filters | None = None) -> Filters:
         d["delivery_available"] = False
     elif re.search("достав|versand|shipping|delivery", s):
         d["delivery_available"] = True
-    if re.search(r"\b(new|neu|новый|новое)\b", s):
+    if re.search(r"\b(new|neu|новый|новое|новая|новую|новые)\b", s):
         d["condition"] = "new"
-    if re.search("wie neu|excellent|sehr gut|отличн", s):
+    if re.search("wie neu|excellent|sehr gut|отличн|как нов", s):
         d["condition"] = "excellent"
     required = []
     for n, unit in re.findall(r"(\d+)\s*gb\s*(ram|ssd)?", s):
@@ -108,7 +119,19 @@ def parse(query: str, manual: Filters | None = None) -> Filters:
             break
         if brand.lower() in s:
             d["brand"] = brand
-    if not d.get("model"):
+    phrase = ""
+    if (
+        not listing
+        and s.strip()
+        and not d.get("model")
+        and not (manual and (manual.keywords or manual.model or manual.category))
+    ):
+        names = (c, *ALIASES.get(c, ())) if c else ()
+        phrase = product_words(s, names)
+        if words := interpreted(phrase):
+            d.pop("category", None)
+            d["keywords"] = words
+    if not d.get("model") and not d.get("keywords") and not (manual and manual.keywords):
         if m := re.search(
             r"\b(macbook(?: air| pro)?(?: m\d)?|iphone(?: \d+(?: pro)?)?|switch|nuroad|playstation|magnifica)\b",
             s,
@@ -128,10 +151,14 @@ def parse(query: str, manual: Filters | None = None) -> Filters:
                 "",
                 clean,
             ).strip()
-            if clean and not (
+            if words := translate_product(phrase):
+                d["keywords"] = words
+            elif clean and not (
                 city(clean) or re.match(r"^(до|от|до |bis|under|в |in |max|ab|€|\d+)", clean)
             ):
                 d["model"] = clean[:100]
     if manual:
+        if manual.model or manual.category:
+            d.pop("keywords", None)
         d.update(manual.model_dump(exclude_unset=True, exclude_none=True))
     return Filters.model_validate(d)

@@ -6,6 +6,7 @@ from statistics import median
 from app.models import now
 from app.providers.demo import CITIES
 from app.services.furniture import SEATING, seating_matches
+from app.services.keywords import keyword_match
 from app.services.parser import flat
 
 
@@ -66,6 +67,8 @@ def matches(x, f):
     elif f.category and flat(f.category) != flat(x.category):
         return False
     if f.brand and flat(f.brand) != flat(x.brand):
+        return False
+    if f.keywords and not keyword_match(f.keywords, x.title):
         return False
     if f.model and flat(f.model) not in flat(x.title + " " + x.model):
         return False

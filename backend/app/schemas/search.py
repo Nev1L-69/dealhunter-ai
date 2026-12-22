@@ -15,6 +15,7 @@ class Filters(Data):
     category: Term | None = None
     brand: Term | None = None
     model: Term | None = None
+    keywords: Terms = []
     min_price: Money | None = None
     max_price: Money | None = None
     city: Term | None = None

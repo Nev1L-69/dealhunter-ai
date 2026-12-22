@@ -62,6 +62,8 @@ def setup():
     if not PY.exists():
         venv.create(ROOT / ".venv", with_pip=True)
     check([PY, "-m", "pip", "install", "-q", "-r", "requirements.txt"], API)
+    if os.getenv("DH_INSTALL_TRANSLATOR", "1") != "0":
+        check([PY, "-m", "app.providers.translation", "--optional"], API)
     npm = shutil.which("npm")
     check([npm, "ci", "--no-audit", "--no-fund"], WEB)
     check([npm, "run", "build"], WEB)

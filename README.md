@@ -47,6 +47,21 @@ npm run dev -- --hostname 127.0.0.1
 
 Поиск на сайте выполняет [Suchagent](https://hilfe.willhaben.at/hc/de/articles/360021519039-Was-ist-der-Suchagent-und-wie-kann-ich-einen-erstellen). DealHunter видит только данные, которые попали в распознанные письма. Карточка с непрозрачной ссылкой или неоднозначной ценой может быть пропущена.
 
+### Поиск на русском
+
+В [Willhaben](http://127.0.0.1:3000/#willhaben) введите **стойка для одежды в Вене до 15 евро** и нажмите **Подготовить поиск**. Можно начать с готового примера или воспользоваться **AI-поиском**. Выберите немецкое название, чтобы открыть соответствующий поиск на сайте. В DealHunter результаты из писем и импорта объединяют варианты названия и учитывают фильтры.
+
+| Если вы ищете | Что попробовать |
+|---|---|
+| Стойку для одежды | **Kleiderständer** для напольной вешалки, **Kleiderstange** для перекладины |
+| Вешалку на колёсиках | **Rollgarderobe** или **Kleiderständer Rollen** |
+| Плечики, настенную вешалку или сушилку | **Kleiderbügel**, **Wandgarderobe** или **Wäscheständer** соответственно |
+| Стойку за 0 € | Напишите **стойка для одежды в Вене бесплатно** |
+
+Нажмите **Уточнить**, если немецкое название не подходит. Свой вариант заменит список синонимов. Город и цена сохранятся. Флажок **Только Вена** ограничивает поиск Веной. Без указанного города поиск охватывает всю Австрию. Уведомления Suchagent настраиваются отдельно для каждой ссылки.
+
+![Пример поиска стойки для одежды на тестовых данных](docs/screens/keywords.png)
+
 ### Как найти бесплатную мебель в Вене
 
 В [разделе Willhaben](http://127.0.0.1:3000/#willhaben) нажмите готовый пример под полем **Что ищем?** или введите свой запрос и нажмите **Подготовить поиск**. Можно использовать и **AI-поиск**.
@@ -152,6 +167,14 @@ Use IDs returned by the tools. Validation failures produce MCP errors. Business 
 ## Import and alerts
 
 See [the import guide](docs/imports.md) for supported formats, an end-to-end price-drop exercise and source restrictions. The monitor runs after imports and every minute. It only sees records already in your workspace. A newly saved search starts with a baseline of current matches. Event keys prevent repeated notifications for the same listing and price event.
+
+### Local Russian-to-German search
+
+The shared query parser separates locations, price limits and other constraints from product names. A product dictionary covers 69 groups, uses Russian stemming and tolerates a single unambiguous typo. For an unfamiliar Russian phrase the local CPU translator can suggest a German phrase. The app translates short product queries only. It never gives seller descriptions to the translator. Saved filters store the German alternatives and reuse them when new mail arrives. Local title matching accepts any listed alternative. A seller can use a different name, so check the suggestions before setting up notifications.
+
+The first native installation or rebuild and the Docker API build attempt a one-time download of approximately 246 MB of model files from Hugging Face. The installer checks pinned SHA-256 digests. Normal inference makes no network requests. The Windows cache is under `%LOCALAPPDATA%\DealHunterAI\models\zle-de`. Set `DH_TRANSLATOR_DIR` to choose another folder. To skip the model set `DH_INSTALL_TRANSLATOR=0` during native setup or use `docker compose build --build-arg DH_INSTALL_TRANSLATOR=0 api`. Without weights the local dictionary and manual German entry remain available. To install or repair the model, run `python -m app.providers.translation` in `backend` with the project environment active, then restart.
+
+Model credit goes to the University of Helsinki Language Technology Research Group (Jörg Tiedemann et al.) for [OPUS-MT East Slavic to German](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zle-de). [Zoowr's CTranslate2 conversion](https://huggingface.co/Zoowr/opus-mt-tc-big-zle-de-ct2-int8) uses int8 quantization and the [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/). The original license is included in the download. Model weights stay outside Git.
 
 ### Optional integrations
 

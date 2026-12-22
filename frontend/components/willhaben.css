@@ -167,3 +167,29 @@
     font-size: 16px;
   }
 }
+.seat-links .keyword-title {
+  justify-content: space-between;
+  align-items: center;
+}
+.keyword-links .btn {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  min-height: 38px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.keyword-links .settings {
+  gap: 12px;
+  max-width: none;
+}
+.keyword-city {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  font-size: 13px;
+}
+.keyword-city input {
+  accent-color: var(--green);
+}

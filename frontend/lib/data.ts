@@ -4,6 +4,7 @@ export interface Filters {
   category?: string;
   brand?: string;
   model?: string;
+  keywords?: string[];
   min_price?: number;
   max_price?: number;
   city?: string;

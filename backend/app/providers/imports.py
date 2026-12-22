@@ -95,7 +95,7 @@ def pasted(text, url=None):
 def extract(e: Entry):
     text = e.title + " " + e.description
     lower = text.lower()
-    fields = parse(e.title)
+    fields = parse(e.title, listing=True)
     brand = e.brand or fields.brand or ""
     model = e.model or fields.model or e.title
     category = (

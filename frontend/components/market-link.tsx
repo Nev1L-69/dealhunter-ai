@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { money, type Filters, type T } from "@/lib/data";
 import { useStore } from "@/lib/context";
@@ -54,7 +55,13 @@ export function marketUrl(
 ) {
   const params = new URLSearchParams();
   const words =
-    [f.brand, f.model, keyword ?? (f.category === "2-Sitzer" ? "2-Sitzer" : "")]
+    [
+      f.brand,
+      f.model,
+      keyword ??
+        f.keywords?.[0] ??
+        (f.category === "2-Sitzer" ? "2-Sitzer" : ""),
+    ]
       .filter(Boolean)
       .join(" ") || (path ? "" : f.category);
   if (words) params.set("keyword", words);
@@ -71,6 +78,134 @@ export function marketUrl(
     "marktplatz" +
     (path ? "/" + path : "") +
     (params.size ? "?" + params : "")
+  );
+}
+
+export function KeywordLinks({
+  filters: f,
+  change,
+}: {
+  filters: Filters;
+  change: (filters: Filters) => void;
+}) {
+  const { t } = useStore();
+  const terms = f.keywords || [];
+  const [custom, setCustom] = useState("");
+  const [editing, edit] = useState(false);
+  if (!terms.length) return null;
+  const uncertain = /[а-яё]/i.test(terms[0]);
+  const valid = !!custom.trim() && !/[а-яё@]|:\/\//i.test(custom);
+  return (
+    <section className="seat-links keyword-links">
+      <div className="keyword-title">
+        <strong>
+          {t(
+            "На Willhaben по-немецки",
+            "Search in German on Willhaben",
+            "Suchbegriffe auf willhaben",
+          )}
+        </strong>
+        {!uncertain && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setCustom(uncertain ? "" : terms[0]);
+              edit(!editing);
+            }}
+          >
+            {editing
+              ? t("Отмена", "Cancel", "Abbrechen")
+              : t("Уточнить", "Refine", "Anpassen")}
+          </button>
+        )}
+      </div>
+      {uncertain ? (
+        <p>
+          {t(
+            "Не удалось подобрать немецкое название. Уточните товар или введите свой вариант по-немецки.",
+            "No German term found. Refine the product or enter a German keyword.",
+            "Kein deutscher Begriff gefunden. Suche präzisieren oder deutschen Begriff eingeben.",
+          )}
+        </p>
+      ) : (
+        <>
+          <div>
+            {terms.map((term, i) => (
+              <Button
+                asChild
+                key={term}
+                variant={i === 0 ? "default" : "outline"}
+              >
+                <a
+                  href={marketUrl(f, undefined, term)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {term}
+                  <ExternalLink size={14} />
+                </a>
+              </Button>
+            ))}
+          </div>
+          <p>
+            {terms[0].startsWith("Kleiderständer")
+              ? t(
+                  "Kleiderständer — напольная вешалка, Kleiderstange — перекладина, Rollgarderobe — стойка на колёсах.",
+                  "Kleiderständer is a clothes rack, Kleiderstange a rail and Rollgarderobe a rolling rack.",
+                  "Kleiderständer, Kleiderstange oder eine fahrbare Rollgarderobe auswählen.",
+                )
+              : t(
+                  "Нажмите на подходящее название, чтобы открыть объявления на сайте.",
+                  "Choose a term to see listings on the site.",
+                  "Suchbegriff wählen, um Anzeigen auf der Website zu öffnen.",
+                )}
+          </p>
+        </>
+      )}
+      {(editing || uncertain) && (
+        <form
+          className="settings"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) {
+              change({ ...f, keywords: [custom.trim()] });
+              edit(false);
+            }
+          }}
+        >
+          <label>
+            {t(
+              "Свой запрос на немецком",
+              "Custom German query",
+              "Eigener Suchbegriff",
+            )}
+            <input
+              value={custom}
+              required
+              maxLength={100}
+              onChange={(e) => setCustom(e.target.value)}
+              placeholder="Kleiderständer"
+            />
+          </label>
+          <Button disabled={!valid} type="submit" variant="outline">
+            {t("Применить", "Apply", "Übernehmen")}
+          </Button>
+        </form>
+      )}
+      {!f.radius_km && (!f.city || f.city === "Wien") && (
+        <label className="keyword-city">
+          <input
+            type="checkbox"
+            checked={f.city === "Wien"}
+            onChange={(e) =>
+              change({ ...f, city: e.target.checked ? "Wien" : undefined })
+            }
+          />
+          {t("Только Вена", "Vienna only", "Nur Wien")}
+        </label>
+      )}
+    </section>
   );
 }
 
@@ -141,6 +276,7 @@ export function MarketLink({
   compact?: boolean;
 }) {
   const { t } = useStore();
+  if (/[а-яё]/i.test(filters.keywords?.[0] || "")) return null;
   const label = t(
     "Открыть на Willhaben",
     "Open on Willhaben",

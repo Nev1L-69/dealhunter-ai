@@ -17,10 +17,9 @@ from app.services.furniture import SEATING
 from app.services.parser import parse
 
 
-async def workflow(req, session, ai=None):
+async def workflow(req, session, parsed, ai=None):
     tools = AgentClient(session)
-    parsed = parse(req.query, req.filters)
-    if ai and req.query and parsed.category not in SEATING:
+    if ai and req.query and parsed.category not in SEATING and not parsed.keywords:
         remote = await ai.criteria(req.query)
         values = remote.model_dump(exclude_none=True)
         if parsed.model in {row[2] for row in PRODUCTS}:
@@ -58,7 +57,7 @@ budget_lock = asyncio.Lock()
 
 async def run(req: Search):
     start = perf_counter()
-    parse(req.query, req.filters)
+    parsed = await asyncio.to_thread(parse, req.query, req.filters)
     with Session.begin() as db:
         enabled = bool(
             os.getenv("OPENAI_API_KEY") and os.getenv("ENABLE_OPENAI") == "1" and preferences(db).ai
@@ -86,15 +85,15 @@ async def run(req: Search):
                             connect(entry.id) as session,
                         ):
                             ai = Extractor(remote)
-                            return dict(await workflow(req, session, ai), mode=mode)
+                            return dict(await workflow(req, session, parsed, ai), mode=mode)
             async with connect(entry.id) as session:
-                return dict(await workflow(req, session), mode=mode)
+                return dict(await workflow(req, session, parsed), mode=mode)
     except Exception:
         status = "fallback"
         if ai:
             mode = "OpenAI fallback"
         with Session() as db:
-            return dict(search(db, req), mode="local fallback")
+            return dict(search(db, Search(filters=parsed, limit=req.limit)), mode="local fallback")
     finally:
         with Session.begin() as db:
             record = db.get(Run, entry.id)

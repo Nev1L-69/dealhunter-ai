@@ -67,3 +67,19 @@ Verification for the mailbox feature
   and mobile. Paid offers, other cities and unrelated furniture were excluded.
   Checked generated paths, keywords and Vienna area ID without following links.
   No live marketplace inventory or email content was used for these tests.
+
+## Multilingual product searches
+
+- [x] Reproduced the Cyrillic keyword being forwarded literally. Separated
+  product names from filters, added inflection and typo handling, a dictionary
+  of German alternatives and an offline OPUS-MT fallback for unfamiliar phrases.
+- [x] Kept listing ingestion separate from translation. Reused the alternative
+  names for local ranking, the API, MCP, Telegram and saved-search monitoring.
+- [x] Installed the pinned model outside the repository and checked its digests.
+  Verified actual CPU translation for two unfamiliar Russian products and an
+  isolated missing-model fallback. 72 backend tests passed locally, plus Ruff
+  lint and format, TypeScript, ESLint and the production frontend build.
+- [x] In Playwright, used an isolated synthetic catalog for a rack, a rail,
+  a rolling rack, a wardrobe, hangers and a label printer. Verified German
+  links, the Vienna filter, free and capped prices, alternate terms, manual
+  refinement and both mobile and desktop layouts. No external listings fetched.

@@ -16,7 +16,13 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/context";
 import { api, date, type Filters, type T, type Results } from "@/lib/data";
-import { marketUrl, priceLimit, seatLabel, SeatingLinks } from "./market-link";
+import {
+  KeywordLinks,
+  marketUrl,
+  priceLimit,
+  seatLabel,
+  SeatingLinks,
+} from "./market-link";
 import { Button } from "./ui/button";
 import { Grid } from "./browse";
 import "./willhaben.css";
@@ -374,7 +380,9 @@ function Setup({
 }) {
   const { data, t, results, query, task } = useStore();
   const cache = useQueryClient();
-  const [value, setValue] = useState(query || results?.filters.model || "");
+  const [value, setValue] = useState(
+    query || results?.filters.model || results?.filters.keywords?.[0] || "",
+  );
   const [error, invalid] = useState(false);
   async function prepare(text: string) {
     checking(true);
@@ -444,6 +452,11 @@ function Setup({
         <div className="wh-examples">
           {[
             t(
+              "Стойка для одежды в Вене",
+              "Clothes rack in Vienna",
+              "Kleiderständer in Wien",
+            ),
+            t(
               "Кресло в Вене бесплатно",
               "Free armchair in Vienna",
               "Sessel in Wien zu verschenken",
@@ -493,7 +506,9 @@ function Setup({
                 <span key={i}>{text}</span>
               ))}
           </div>
-          {seatLabel(filters.category, t) ? (
+          {filters.keywords?.length ? (
+            <KeywordLinks filters={filters} change={setFilters} />
+          ) : seatLabel(filters.category, t) ? (
             <SeatingLinks filters={filters} />
           ) : (
             <Button asChild>
@@ -583,7 +598,10 @@ export function Willhaben() {
   const { t, data, search, query, results } = useStore();
   const [pending, checking] = useState(false);
   const [filters, setFilters] = useState<Filters | undefined>(
-    query.trim() || results?.filters.model || results?.filters.category
+    query.trim() ||
+      results?.filters.model ||
+      results?.filters.category ||
+      results?.filters.keywords?.length
       ? results?.filters
       : undefined,
   );

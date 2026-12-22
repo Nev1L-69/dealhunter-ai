@@ -1,6 +1,12 @@
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MarketLink, priceLimit, seatLabel, SeatingLinks } from "./market-link";
+import {
+  KeywordLinks,
+  MarketLink,
+  priceLimit,
+  seatLabel,
+  SeatingLinks,
+} from "./market-link";
 import {
   Sparkles,
   ArrowRight,
@@ -632,6 +638,7 @@ export function Search() {
         {!view &&
           results &&
           value === query &&
+          !current.keywords?.length &&
           !seatLabel(current.category, t) && <MarketLink filters={current} />}
         {!view && (
           <Button
@@ -768,7 +775,12 @@ export function Search() {
               name="name"
               required
               maxLength={100}
-              defaultValue={(current.model || value).slice(0, 100)}
+              defaultValue={(
+                current.model ||
+                value ||
+                current.keywords?.[0] ||
+                ""
+              ).slice(0, 100)}
             />
           </label>
           <label>
@@ -781,9 +793,22 @@ export function Search() {
           </Button>
         </form>
       )}
-      {!view && results && value === query && (
-        <SeatingLinks filters={current} />
-      )}
+      {!view &&
+        (results || (pending && !!filters.keywords?.length)) &&
+        value === query &&
+        (current.keywords?.length ? (
+          <KeywordLinks
+            filters={current}
+            change={(f) => {
+              edit(false);
+              const phrase = f.keywords?.[0] || "";
+              search(phrase, f);
+              set(phrase);
+            }}
+          />
+        ) : (
+          <SeatingLinks filters={current} />
+        ))}
       <div className="section">
         <h2>
           {view === "top"
@@ -796,7 +821,7 @@ export function Search() {
                   ? t("В DealHunter", "In DealHunter", "In DealHunter")
                   : t("Результаты", "Results", "Ergebnisse")}{" "}
           <span>
-            {sorted.length}
+            {pending ? "…" : sorted.length}
             {!view && results && total > sorted.length ? " / " + total : ""}
           </span>
         </h2>
