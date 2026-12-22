@@ -2,6 +2,7 @@ import re
 
 from app.providers.demo import CITIES, PRODUCTS
 from app.schemas.search import Filters
+from app.services.furniture import seating_category
 
 
 def flat(s):
@@ -25,6 +26,12 @@ TYPES = {
     "Uhr": ["часы", "smartwatch"],
     "Küche": ["кофемашина", "kaffeevollautomat", "espresso"],
 }
+FREE = re.compile(
+    r"\b(?:бесплатн(?:о|ой|ая|ую|ые|ый|ое|ых|ого|ым|ыми)|(?:за *)?даром|в дар|"
+    r"zu verschenken|gratis|kostenlos(?:e[smnr]?)?|umsonst|for free|free|за 0(?![.,]\d))\b"
+    r"(?![\s-]*(?:достав|пересыл|versand|lieferung|shipping|delivery|pick[ -]?up))",
+    re.I,
+)
 
 
 def detect(s, words):
@@ -44,7 +51,7 @@ def parse(query: str, manual: Filters | None = None) -> Filters:
     d = {}
     if c := city(s):
         d["city"] = c
-    if t := detect(s, TYPES):
+    if t := seating_category(s) or detect(s, TYPES):
         d["category"] = t
     if m := re.search(r"(\d{1,4})\s*(км|km)", s):
         d["radius_km"] = int(m[1])
@@ -57,8 +64,13 @@ def parse(query: str, manual: Filters | None = None) -> Filters:
         ):
             d[key] = float(m[1].replace(",", "."))
     if "max_price" not in d and "min_price" not in d:
-        if m := re.search(r"(\d+)\s*(?:€|eur|евро)|€\s*(\d+)", s):
-            d["max_price"] = float(m[1] or m[2])
+        if m := re.search(r"(\d+(?:[,.]\d{1,2})?)\s*(?:€|eur|евро)|€\s*(\d+(?:[,.]\d{1,2})?)", s):
+            d["max_price"] = float((m[1] or m[2]).replace(",", "."))
+    if FREE.search(s) and not re.search(
+        r"\b(?:доставк\w*|shipping|delivery|versand) (?:бесплатно|gratis|free|kostenlos)\b", s
+    ):
+        d["max_price"] = 0
+        s = FREE.sub(" ", s).strip()
     if re.search("самовывоз|abholung|pickup only|без доставки|kein versand", s):
         d["delivery_available"] = False
     elif re.search("достав|versand|shipping|delivery", s):

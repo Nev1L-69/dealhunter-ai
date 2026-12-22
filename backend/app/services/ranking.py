@@ -5,6 +5,7 @@ from statistics import median
 
 from app.models import now
 from app.providers.demo import CITIES
+from app.services.furniture import SEATING, seating_matches
 from app.services.parser import flat
 
 
@@ -59,7 +60,10 @@ def matches(x, f):
         return False
     if f.condition and f.condition != x.condition:
         return False
-    if f.category and flat(f.category) != flat(x.category):
+    if f.category in SEATING:
+        if not seating_matches(f.category, x.title, x.category):
+            return False
+    elif f.category and flat(f.category) != flat(x.category):
         return False
     if f.brand and flat(f.brand) != flat(x.brand):
         return False

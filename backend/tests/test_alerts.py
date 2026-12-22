@@ -70,6 +70,23 @@ def test_spaced_cards_and_model_numbers():
     assert parse_alert(message(html=html))[0].title == "Neue Kamera"
 
 
+def test_multiple_giveaways_without_numeric_prices():
+    raw = message(
+        f"Fauteuil\nZu verschenken\n1190 Wien\n{LINK}\nKleine Couch\nGratis\n1020 Wien\n{OTHER}"
+    )
+    assert [(x.title, x.price, x.city) for x in parse_alert(raw)] == [
+        ("Fauteuil", 0, "Wien"),
+        ("Kleine Couch", 0, "Wien"),
+    ]
+    assert not parse_alert(message(f"Schlafsofa\nGratis Versand\n{LINK}"))
+    assert (
+        parse_alert(message(html=f'<div><a href="{LINK}">Sessel</a><p>Zu verschenken</p></div>'))[
+            0
+        ].price
+        == 0
+    )
+
+
 def test_text_and_spoofs():
     assert parse_alert(plain(520))[0].price == 520
     assert len(parse_alert(message(f"Camera Z\n€ 80\n{LINK}\nBike A\n€ 420\n{OTHER}"))) == 2

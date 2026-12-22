@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Inbox,
   ExternalLink,
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/context";
 import { api, date, type Filters, type T, type Results } from "@/lib/data";
-import { marketUrl } from "./market-link";
+import { marketUrl, priceLimit, seatLabel, SeatingLinks } from "./market-link";
 import { Button } from "./ui/button";
 import { Grid } from "./browse";
 import "./willhaben.css";
@@ -361,14 +361,40 @@ function Mailbox() {
   );
 }
 
-function Setup() {
+function Setup({
+  filters,
+  setFilters,
+  pending,
+  checking,
+}: {
+  filters?: Filters;
+  setFilters: (value?: Filters) => void;
+  pending: boolean;
+  checking: (value: boolean) => void;
+}) {
   const { data, t, results, query, task } = useStore();
+  const cache = useQueryClient();
   const [value, setValue] = useState(query || results?.filters.model || "");
-  const [filters, setFilters] = useState<Filters | undefined>(
-      value.trim() ? results?.filters : undefined,
-    ),
-    [pending, checking] = useState(false),
-    [error, invalid] = useState(false);
+  const [error, invalid] = useState(false);
+  async function prepare(text: string) {
+    checking(true);
+    setValue(text);
+    setFilters(undefined);
+    invalid(false);
+    try {
+      const response = await api<Results>("search", "POST", {
+        query: text,
+        filters: { source: "willhaben" },
+        limit: 200,
+      });
+      cache.setQueryData(["willhaben-matches", response.filters], response);
+      setFilters(response.filters);
+    } catch {
+      invalid(true);
+    } finally {
+      checking(false);
+    }
+  }
   const saved = data.saved.some(
     (s) => s.filters.source === "willhaben" && s.name === value.trim(),
   );
@@ -384,28 +410,15 @@ function Setup() {
       </div>
       <p>
         {t(
-          "Подготовьте запрос и один раз активируйте Suchagent на сайте. Для уже настроенных уведомлений этот шаг можно пропустить.",
-          "Prepare a search and enable Suchagent once on the site. Skip this step for existing email alerts.",
-          "Suche vorbereiten und Suchagent einmal aktivieren. Bei bestehenden E-Mail-Hinweisen entfällt dieser Schritt.",
+          "Ссылки откроют текущие объявления на сайте. Внизу страницы появятся совпадения из писем и импорта.",
+          "Links open current offers on the site. Matches from emails and imports appear below.",
+          "Die Links öffnen aktuelle Anzeigen auf willhaben. Treffer aus E-Mails und Importen erscheinen unten.",
         )}
       </p>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          checking(true);
-          invalid(false);
-          try {
-            const response = await api<Results>("search", "POST", {
-              query: value,
-              filters: { source: "willhaben" },
-              limit: 1,
-            });
-            setFilters(response.filters);
-          } catch {
-            invalid(true);
-          } finally {
-            checking(false);
-          }
+          await prepare(value);
         }}
         className="settings"
       >
@@ -422,12 +435,36 @@ function Setup() {
               invalid(false);
             }}
             placeholder={t(
-              "MacBook Air M2 до 600 € в Вене",
-              "MacBook Air M2 under €600 in Vienna",
-              "MacBook Air M2 bis 600 € in Wien",
+              "Кресло в Вене бесплатно",
+              "Free armchair in Vienna",
+              "Sessel in Wien zu verschenken",
             )}
           />
         </label>
+        <div className="wh-examples">
+          {[
+            t(
+              "Кресло в Вене бесплатно",
+              "Free armchair in Vienna",
+              "Sessel in Wien zu verschenken",
+            ),
+            t(
+              "Маленький диван в Вене даром",
+              "Free small sofa in Vienna",
+              "Zweisitzer in Wien gratis",
+            ),
+          ].map((text) => (
+            <button
+              type="button"
+              className="link"
+              key={text}
+              disabled={pending}
+              onClick={() => prepare(text)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
         {!filters && (
           <Button disabled={pending || !value.trim()} variant="outline">
             <Search />
@@ -446,30 +483,34 @@ function Setup() {
             {[
               filters.brand,
               filters.model,
-              filters.category,
+              seatLabel(filters.category, t) || filters.category,
               filters.city,
               filters.min_price != null ? "≥ " + filters.min_price + " €" : "",
-              filters.max_price != null ? "≤ " + filters.max_price + " €" : "",
+              filters.max_price != null ? priceLimit(filters.max_price, t) : "",
             ]
               .filter(Boolean)
               .map((text, i) => (
                 <span key={i}>{text}</span>
               ))}
           </div>
-          <Button asChild>
-            <a
-              href={marketUrl(filters)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t(
-                "Открыть поиск на Willhaben",
-                "Open search on Willhaben",
-                "Suche auf willhaben öffnen",
-              )}{" "}
-              <ExternalLink />
-            </a>
-          </Button>
+          {seatLabel(filters.category, t) ? (
+            <SeatingLinks filters={filters} />
+          ) : (
+            <Button asChild>
+              <a
+                href={marketUrl(filters)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t(
+                  "Открыть поиск на Willhaben",
+                  "Open search on Willhaben",
+                  "Suche auf willhaben öffnen",
+                )}{" "}
+                <ExternalLink />
+              </a>
+            </Button>
+          )}
         </>
       )}
       <ol>
@@ -539,10 +580,27 @@ function Setup() {
 }
 
 export function Willhaben() {
-  const { t, data, search } = useStore();
-  const items = data.items
-    .filter((x) => x.source === "willhaben")
-    .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
+  const { t, data, search, query, results } = useStore();
+  const [pending, checking] = useState(false);
+  const [filters, setFilters] = useState<Filters | undefined>(
+    query.trim() || results?.filters.model || results?.filters.category
+      ? results?.filters
+      : undefined,
+  );
+  const selected: Filters = { ...filters, source: "willhaben" };
+  const matches = useQuery({
+    queryKey: ["willhaben-matches", selected],
+    queryFn: () =>
+      api<Results>("search", "POST", { filters: selected, limit: 200 }),
+    enabled: !!filters,
+    staleTime: 10000,
+    refetchInterval: 60000,
+  });
+  const items = (
+    filters
+      ? [...(matches.data?.items || [])]
+      : data.items.filter((x) => x.source === "willhaben")
+  ).sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
   const box = data.mailbox;
   return (
     <>
@@ -565,40 +623,83 @@ export function Willhaben() {
       </div>
       <div className="wh-grid">
         <Mailbox />
-        <Setup />
+        <Setup
+          filters={filters}
+          setFilters={setFilters}
+          pending={pending}
+          checking={checking}
+        />
       </div>
       <div className="section">
         <h2>
-          {t(
-            "Объявления Willhaben",
-            "Willhaben listings",
-            "Willhaben-Anzeigen",
-          )}{" "}
-          <span>{items.length}</span>
+          {filters
+            ? t(
+                "Совпадения в DealHunter",
+                "Matches in DealHunter",
+                "Treffer in DealHunter",
+              )
+            : t(
+                "Объявления Willhaben",
+                "Willhaben listings",
+                "Willhaben-Anzeigen",
+              )}{" "}
+          <span>{pending ? "…" : items.length}</span>
         </h2>
-        {!!items.length && (
-          <button
-            className="link"
-            onClick={() => search("", { source: "willhaben" })}
-          >
-            {t("Фильтры", "Filters", "Filter")} <ArrowRight size={14} />
+        {filters ? (
+          <button className="link" onClick={() => setFilters(undefined)}>
+            {t("Показать все", "Show all", "Alle anzeigen")}
           </button>
+        ) : (
+          !!items.length && (
+            <button
+              className="link"
+              onClick={() => search("", { source: "willhaben" })}
+            >
+              {t("Фильтры", "Filters", "Filter")} <ArrowRight size={14} />
+            </button>
+          )
         )}
       </div>
-      {items.length ? (
+      {pending || (filters && matches.isPending) ? (
+        <div className="skeleton h-32" />
+      ) : filters && matches.isError ? (
+        <p role="alert">
+          {t(
+            "Не удалось проверить совпадения",
+            "Could not check matches",
+            "Treffer konnten nicht geprüft werden",
+          )}
+        </p>
+      ) : items.length ? (
         <Grid items={items} />
       ) : (
         <div className="panel empty">
           <Inbox />
           <h3>
-            {t("Предложений пока нет", "No offers yet", "Noch keine Angebote")}
+            {filters
+              ? t(
+                  "В полученных объявлениях совпадений пока нет",
+                  "No matches in received listings yet",
+                  "Noch keine Treffer in empfangenen Anzeigen",
+                )
+              : t(
+                  "Предложений пока нет",
+                  "No offers yet",
+                  "Noch keine Angebote",
+                )}
           </h3>
           <p>
-            {t(
-              "Здесь появятся объявления из уведомлений и сохранённых ссылок Willhaben. Демо-товары скрыты.",
-              "Offers from alerts and saved Willhaben links will appear here. Demo offers are hidden.",
-              "Angebote aus Benachrichtigungen und gespeicherten Links erscheinen hier. Demoartikel sind ausgeblendet.",
-            )}
+            {filters
+              ? t(
+                  "Откройте поиск на Willhaben выше, чтобы посмотреть, что доступно сейчас.",
+                  "Use the Willhaben links above to see current offers.",
+                  "Aktuelle Angebote über die willhaben-Links oben öffnen.",
+                )
+              : t(
+                  "Здесь появятся объявления из уведомлений и сохранённых ссылок Willhaben. Демо-товары скрыты.",
+                  "Offers from alerts and saved Willhaben links will appear here. Demo offers are hidden.",
+                  "Angebote aus Benachrichtigungen und gespeicherten Links erscheinen hier. Demoartikel sind ausgeblendet.",
+                )}
           </p>
         </div>
       )}

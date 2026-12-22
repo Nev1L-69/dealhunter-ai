@@ -53,3 +53,17 @@ Verification for the mailbox feature
   setup page at desktop and 390px widths and the local link for MacBook Air M2,
   Vienna and €600. Simulated responses exercised connect, pause, resume,
   check now and hiding demo offers after connecting.
+
+## Free seating in Vienna
+
+- [x] Reproduced the missing price cap and untranslated Russian model name.
+  Added free-price parsing, seat categories, combined sofa or armchair queries,
+  German title matching and giveaway labels in multi-offer alerts.
+- [x] Added direct links to the Willhaben giveaway categories, quick examples
+  and a filtered local list. The links only open on user action.
+- [x] Verified 39 tests, Ruff lint and format, TypeScript, ESLint and the
+  production build. Playwright used an isolated synthetic catalog to verify
+  both shortcuts and the combined query through the local agent on desktop
+  and mobile. Paid offers, other cities and unrelated furniture were excluded.
+  Checked generated paths, keywords and Vienna area ID without following links.
+  No live marketplace inventory or email content was used for these tests.

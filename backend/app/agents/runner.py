@@ -13,13 +13,14 @@ from app.models import Run, now
 from app.providers.demo import PRODUCTS
 from app.schemas.search import Filters, Search
 from app.services.catalog import preferences, search
+from app.services.furniture import SEATING
 from app.services.parser import parse
 
 
 async def workflow(req, session, ai=None):
     tools = AgentClient(session)
     parsed = parse(req.query, req.filters)
-    if ai and req.query:
+    if ai and req.query and parsed.category not in SEATING:
         remote = await ai.criteria(req.query)
         values = remote.model_dump(exclude_none=True)
         if parsed.model in {row[2] for row in PRODUCTS}:

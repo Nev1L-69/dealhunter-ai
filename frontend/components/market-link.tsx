@@ -1,19 +1,136 @@
 import { ExternalLink } from "lucide-react";
-import type { Filters } from "@/lib/data";
+import { money, type Filters, type T } from "@/lib/data";
 import { useStore } from "@/lib/context";
 import { Button } from "./ui/button";
 
-export function marketUrl(f: Filters) {
+const armchairs = "sofas-sessel/fauteuils-ohrensessel-5741";
+const sofas = "sofagarnituren-couches-5747";
+const seating = "sofas-sessel-5738";
+
+export function priceLimit(max: number, t: T) {
+  return max === 0
+    ? t("Бесплатно · 0 €", "Free · €0", "Zu verschenken · 0 €")
+    : "≤ " + money(max);
+}
+
+export function seatLabel(category: string | undefined, t: T) {
+  switch (category) {
+    case "Sessel":
+      return t("Кресло", "Armchair", category);
+    case "2-Sitzer":
+      return t("Маленький диван", "Small sofa", category);
+    case "Sofa":
+      return t("Диван", "Sofa", category);
+    case "2-Sitzer oder Sessel":
+      return t(
+        "Маленький диван или кресло",
+        "Small sofa or armchair",
+        category,
+      );
+    case "Sofa oder Sessel":
+      return t("Диван или кресло", "Sofa or armchair", category);
+  }
+}
+
+function categoryPath(category?: string) {
+  switch (category) {
+    case "Sessel":
+      return armchairs;
+    case "Sofa":
+    case "2-Sitzer":
+      return sofas;
+    case "2-Sitzer oder Sessel":
+    case "Sofa oder Sessel":
+      return seating;
+    default:
+      return "";
+  }
+}
+
+export function marketUrl(
+  f: Filters,
+  path = categoryPath(f.category),
+  keyword?: string,
+) {
   const params = new URLSearchParams();
-  const words = [f.brand, f.model].filter(Boolean).join(" ") || f.category;
+  const words =
+    [f.brand, f.model, keyword ?? (f.category === "2-Sitzer" ? "2-Sitzer" : "")]
+      .filter(Boolean)
+      .join(" ") || (path ? "" : f.category);
   if (words) params.set("keyword", words);
-  if (f.min_price != null) params.set("PRICE_FROM", String(f.min_price));
-  if (f.max_price != null) params.set("PRICE_TO", String(f.max_price));
+  const free = f.max_price === 0;
+  if (!free && f.min_price != null)
+    params.set("PRICE_FROM", String(f.min_price));
+  if (!free && f.max_price != null) params.set("PRICE_TO", String(f.max_price));
   if (f.city?.toLowerCase() === "wien" && !f.radius_km)
     params.set("areaId", "900");
+  const root = "https://www.willhaben.at/iad/kaufen-und-verkaufen/";
   return (
-    "https://www.willhaben.at/iad/kaufen-und-verkaufen/marktplatz?" +
-    params.toString()
+    root +
+    (free ? "zu-verschenken/" : "") +
+    "marktplatz" +
+    (path ? "/" + path : "") +
+    (params.size ? "?" + params : "")
+  );
+}
+
+export function SeatingLinks({ filters: f }: { filters: Filters }) {
+  const { t } = useStore();
+  const kind = categoryPath(f.category);
+  if (!kind) return null;
+  const small = f.category?.startsWith("2-Sitzer");
+  const choices: [string, string][] = [];
+  if (kind !== sofas) {
+    choices.push([
+      t("Мягкие кресла", "Armchairs", "Fauteuils"),
+      marketUrl(f, armchairs, ""),
+    ]);
+    choices.push(["Sessel", marketUrl(f, seating, "Sessel")]);
+  }
+  if (kind !== armchairs) {
+    if (small) {
+      choices.push(["2-Sitzer", marketUrl(f, sofas, "2-Sitzer")]);
+      choices.push(["Zweisitzer", marketUrl(f, sofas, "Zweisitzer")]);
+    }
+    choices.push([
+      t("Все диваны", "All sofas", "Alle Sofas"),
+      marketUrl(f, sofas, ""),
+    ]);
+  }
+  return (
+    <div className="seat-links">
+      <strong>
+        {f.max_price === 0
+          ? t(
+              "Отдают даром на Willhaben",
+              "Free on Willhaben",
+              "Zu verschenken auf willhaben",
+            )
+          : t(
+              "Поиск на Willhaben",
+              "Search on Willhaben",
+              "Suche auf willhaben",
+            )}
+      </strong>
+      <div>
+        {choices.map(([label, url]) => (
+          <Button key={label} variant="outline" asChild>
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              {label} <ExternalLink size={14} />
+            </a>
+          </Button>
+        ))}
+      </div>
+      {small && (
+        <p>
+          {t(
+            "Для небольшого дивана начните с 2-Sitzer или Zweisitzer. Уточните ширину в объявлении.",
+            "Try 2-Sitzer or Zweisitzer for a small sofa. Check the width in the listing.",
+            "Für ein kleines Sofa nach 2-Sitzer oder Zweisitzer suchen. Breite in der Anzeige prüfen.",
+          )}
+        </p>
+      )}
+    </div>
   );
 }
 export function MarketLink({

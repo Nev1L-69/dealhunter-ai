@@ -16,6 +16,7 @@ SUBJECT = re.compile(
     re.I,
 )
 URL = re.compile(r"https://[^\s<>\"']+", re.I)
+GIFT = re.compile(r"\bzu\s+verschenken\b|^(?:gratis|kostenlos)$", re.I | re.M)
 PRODUCT = re.compile(
     r"^/iad/(?:kaufen-und-verkaufen/d|gebrauchtwagen/d|immobilien/[^/]+/[^/]+)/[^\s?#]*?(?:-|/|(?<=/))\d{6,14}$",
     re.I,
@@ -92,7 +93,7 @@ def card(link, lines):
     block = re.sub(r"(?<=\d)\n(?=€$|EUR$)", " ", "\n".join(lines), flags=re.M | re.I)
     lines = block.splitlines()
     amounts = {m[1] or m[2] for m in PRICE.finditer(block)}
-    if not amounts and "zu verschenken" in block.lower():
+    if not amounts and GIFT.search(block):
         amounts = {"0"}
     if len(amounts) != 1:
         return None
@@ -111,7 +112,7 @@ def card(link, lines):
             or "://" in title
             or title == place
             or SUBJECT.search(title)
-            or title.lower() == "zu verschenken"
+            or GIFT.fullmatch(title)
         ):
             continue
         try:
@@ -189,7 +190,9 @@ def plain_offers(body):
     blocks = re.split(r"\n[ \t]*\n", body)
     # Plain text generated from HTML may separate each element with a blank line.
     # Only join blocks if *all* links are on their own, without any adjacent price.
-    if not any(URL.search(block) and PRICE.search(block) for block in blocks):
+    if not any(
+        URL.search(block) and (PRICE.search(block) or GIFT.search(block)) for block in blocks
+    ):
         blocks = [body]
     for block in blocks:
         hits = [
@@ -200,7 +203,8 @@ def plain_offers(body):
         if not hits:
             continue
         first = hits[0][0]
-        link_first = not PRICE.search(block[: first.start()])
+        before = block[: first.start()]
+        link_first = not (PRICE.search(before) or GIFT.search(before))
         for i, (m, link) in enumerate(hits):
             if link_first:
                 end = hits[i + 1][0].start() if i + 1 < len(hits) else len(block)

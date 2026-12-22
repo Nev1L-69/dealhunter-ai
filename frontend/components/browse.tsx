@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { MarketLink } from "./market-link";
+import { MarketLink, priceLimit, seatLabel, SeatingLinks } from "./market-link";
 import {
   Sparkles,
   ArrowRight,
@@ -105,7 +105,9 @@ export function Grid({ items }: { items: Listing[] }) {
                   {x.attributes.spec || condition(x.condition, t)}
                 </div>
                 <div className="price">
-                  {money(x.price)}
+                  {x.price === 0
+                    ? t("Бесплатно", "Free", "Zu verschenken")
+                    : money(x.price)}
                   {discount(x) > 0 && (
                     <span
                       title={t("Ниже медианы", "Below median", "Unter Median")}
@@ -239,7 +241,7 @@ export function SavedRow({
             x.filters.city ||
               t("Вся Австрия", "All Austria", "Ganz Österreich"),
             x.filters.max_price != null
-              ? "≤ " + money(x.filters.max_price)
+              ? priceLimit(x.filters.max_price, t)
               : "",
             x.target != null
               ? t("Цель ", "Target ", "Ziel ") + money(x.target)
@@ -627,9 +629,10 @@ export function Search() {
           {t("Сбросить", "Reset", "Löschen")}
         </Button>
         <div className="flex-1" />
-        {!view && results && value === query && (
-          <MarketLink filters={current} />
-        )}
+        {!view &&
+          results &&
+          value === query &&
+          !seatLabel(current.category, t) && <MarketLink filters={current} />}
         {!view && (
           <Button
             variant="outline"
@@ -778,6 +781,9 @@ export function Search() {
           </Button>
         </form>
       )}
+      {!view && results && value === query && (
+        <SeatingLinks filters={current} />
+      )}
       <div className="section">
         <h2>
           {view === "top"
@@ -786,7 +792,9 @@ export function Search() {
               ? t("Снижения цен", "Price drops", "Preissenkungen")
               : view
                 ? t("Новые объявления", "New listings", "Neue Anzeigen")
-                : t("Результаты", "Results", "Ergebnisse")}{" "}
+                : selected.source === "willhaben"
+                  ? t("В DealHunter", "In DealHunter", "In DealHunter")
+                  : t("Результаты", "Results", "Ergebnisse")}{" "}
           <span>
             {sorted.length}
             {!view && results && total > sorted.length ? " / " + total : ""}
@@ -820,9 +828,10 @@ export function Search() {
             )}
           </button>
           {[
+            seatLabel(selected.category, t),
             selected.model,
             selected.city,
-            selected.max_price != null ? "≤ " + money(selected.max_price) : "",
+            selected.max_price != null ? priceLimit(selected.max_price, t) : "",
             ...(selected.required_features || []),
             results.mode,
           ]
@@ -861,9 +870,9 @@ export function Search() {
           </h3>
           <p>
             {t(
-              "Проверьте, что для этого поиска включены письма Suchagent. Новые совпадения появятся автоматически.",
-              "Enable Suchagent emails for this search. New matches will appear automatically.",
-              "E-Mails für diesen Suchagent aktivieren. Neue Treffer erscheinen automatisch.",
+              "Здесь показаны только объявления из писем и импорта. Откройте поиск на Willhaben и включите Suchagent → E-Mail для новых объявлений.",
+              "Only email alerts and imports appear here. Open a search on Willhaben and enable Suchagent → E-Mail for new listings.",
+              "Hier erscheinen nur E-Mails und Importe. Auf willhaben suchen und Suchagent → E-Mail für neue Anzeigen aktivieren.",
             )}
           </p>
           <Button variant="outline" onClick={() => go("willhaben")}>
