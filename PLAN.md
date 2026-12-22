@@ -83,3 +83,20 @@ Verification for the mailbox feature
   a rolling rack, a wardrobe, hangers and a label printer. Verified German
   links, the Vienna filter, free and capped prices, alternate terms, manual
   refinement and both mobile and desktop layouts. No external listings fetched.
+
+## Windows marketplace viewer
+
+- [x] Added a Windows app with two independent WebView2 profiles. Only the local
+  app can submit search fields. Willhaben renders its own results in the right
+  panel. No scraping, automatic imports from pages, or background page loads.
+- [x] Built the .NET 8 app with locked dependencies and ran its offline
+  `--smoke` check with two real WebView2 controls and synthetic content. Verified
+  the search field allowlist, free and capped prices and navigation boundaries.
+- [x] Ran 74 backend tests, Ruff lint and format, TypeScript, ESLint and the
+  production frontend build locally. Playwright used an isolated synthetic
+  catalog and a simulated bridge. Verified the web handoff, AI search, seat
+  categories, synonym selection across city changes, local-only search and the
+  ordinary link fallback, including the narrow panel at 430 px.
+- [x] Opened the updated Windows application from the launcher and handed off
+  the current search from the user's web tab. The window reported successful
+  navigation. No listing content was inspected, captured or added to the catalog.

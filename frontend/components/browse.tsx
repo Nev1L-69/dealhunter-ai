@@ -6,6 +6,7 @@ import {
   priceLimit,
   seatLabel,
   SeatingLinks,
+  ViewerButton,
 } from "./market-link";
 import {
   Sparkles,
@@ -635,6 +636,9 @@ export function Search() {
           {t("Сбросить", "Reset", "Löschen")}
         </Button>
         <div className="flex-1" />
+        {!view && results && value === query && !pending && (
+          <ViewerButton filters={current} query={value} />
+        )}
         {!view &&
           results &&
           value === query &&
@@ -888,9 +892,9 @@ export function Search() {
         <div className="panel empty">
           <h3>
             {t(
-              "Пока нет подходящих объявлений Willhaben",
-              "No matching Willhaben offers yet",
-              "Noch keine passenden willhaben-Angebote",
+              "Совпадений в письмах и импорте пока нет",
+              "No matches in email or imports yet",
+              "Noch keine Treffer in E-Mails und Importen",
             )}
           </h3>
           <p>

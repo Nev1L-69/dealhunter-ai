@@ -2,7 +2,7 @@
 
 A personal search assistant for second-hand shopping in Austria. Describe what you need in Russian, German or English, check asking prices against comparable listings and follow new offers from Willhaben email alerts.
 
-**The bundled inventory is fictional.** All 144 German-language demo offers, price histories and generated product illustrations are labelled in the interface. Offline search works without credentials. For real offers, connect your own [Suchagent email alerts](docs/imports.md#automatic-willhaben-alerts) or import listings manually. DealHunter never crawls Willhaben or downloads listing pages.
+**The bundled inventory is fictional.** All 144 German-language demo offers, price histories and generated product illustrations are labelled in the interface. Offline search works without credentials. On Windows, browse the live Willhaben results alongside the search form in DealHunter. To add listings to the local catalog, connect [Suchagent email alerts](docs/imports.md#automatic-willhaben-alerts) or import them manually. DealHunter never crawls Willhaben.
 
 ![DealHunter overview with four ranked demo products](docs/screens/overview.png)
 
@@ -22,6 +22,10 @@ Both published ports bind to loopback. This is a **single-user local application
 
 With Python 3.12 and Node.js 24 installed, double-click **DealHunter.cmd** or run `py -3.12 start.py`. On other platforms use `python3.12 start.py`. The first run installs dependencies in the checkout, builds Next.js and starts the two processes. Use `--build` after a dependency or frontend change. Stop with Ctrl+C. Run one stack at a time.
 
+For the optional Windows viewer, install the .NET 8 SDK and Microsoft Edge WebView2 Runtime. The Windows launcher builds the desktop app from the locked NuGet dependency and opens it. Double-clicking **DealHunter.cmd** again brings the window back. Closing the window keeps the local server and email monitor running until you stop the launcher. Set `DH_DESKTOP=0` to skip this feature. Compose and other platforms keep ordinary search links and offline search.
+
+The two panels run in separate WebView2 data folders under `%LOCALAPPDATA%\DealHunterAI\Browser`. Browser cookies and site storage can persist there. A local button hands search fields to a fixed Windows executable via a pipe. The viewer builds a marketplace search on a fixed HTTPS origin. It has no bridge from the marketplace page, reads no listing content, and performs no periodic page requests. The browser handles navigation and any consent choices. There is no scraping, frame proxy or automated seller contact.
+
 The native launcher uses an exported `DATABASE_URL` first. Use a URL such as `postgresql+psycopg://user:password@127.0.0.1/dbname` for a dedicated PostgreSQL database. On Windows it can reuse an existing DealHunter development cluster under `%LOCALAPPDATA%\DealHunterAI` on port 55473. Otherwise a fresh native checkout uses SQLite in `dealhunter.db`. Compose and native storage are separate. The native launcher reads process environment variables. Compose also reads the project's `.env`.
 
 For live development after installing dependencies, run these commands from separate terminals with the Python virtual environment active and the same database configuration.
@@ -38,18 +42,28 @@ cd frontend
 npm run dev -- --hostname 127.0.0.1
 ```
 
+## Как смотреть объявления сразу в Windows
+
+1. Запустите **DealHunter.cmd**. В разделе **Willhaben** введите, например, `стойка для одежды в Вене до 15 евро`.
+2. Нажмите **Показать объявления** или Enter. В веб-версии на этом ПК кнопка открывает настольное окно с теми же условиями. В **AI-поиске** после поиска есть кнопка **Показать в приложении**.
+3. Справа появится оригинальная выдача Willhaben. Для другого варианта нажмите немецкое название слева. Кнопки **Развернуть**, **К выдаче** и **Обновить** управляют просмотром. На первой загрузке сайт может показать выбор настроек cookie.
+
+При просмотре браузер передаёт Willhaben поисковые слова, категорию, цену и фильтр Вены, если они указаны. Другие города, радиус и дополнительные условия уточните в самой выдаче. Для просмотра нужен интернет. **Только локально** ищет в полученных объявлениях без открытия сайта.
+
+Для просмотра почта не нужна. Раздел **Письма и импорт** и локальные функции сравнения, оценки и мониторинга работают с объявлениями, уже поступившими в DealHunter. Просмотр страницы справа не заполняет эту базу.
+
 ## Как включить автопоиск Willhaben
 
-1. Откройте [Willhaben в DealHunter](http://127.0.0.1:3000/#willhaben). Введите запрос, например `MacBook Air M2 до 600 евро в Вене`. Нажмите **Подготовить поиск** и **Открыть поиск на Willhaben**.
+1. Откройте [Willhaben в DealHunter](http://127.0.0.1:3000/#willhaben). Введите запрос, например `MacBook Air M2 до 600 евро в Вене`. Нажмите **Показать объявления**. Если настольная версия недоступна, нажмите **Подготовить поиск** и откройте ссылку.
 2. На сайте проверьте фильтры, нажмите **Suchagent aktivieren** и включите **E-Mail**. Для каждого нового запроса это нужно сделать один раз. Если уже получаете письма, сразу переходите к следующему шагу.
-3. В разделе **Почта Suchagent** выберите почтовый сервис, введите адрес и пароль приложения для IMAP. Нажмите **Подключить и проверить**. Для Gmail с двухэтапной проверкой можно [создать пароль приложения](https://myaccount.google.com/apppasswords). Хранение на этом ПК в открытом виде включается отдельно.
+3. Раскройте **Уведомления по почте**, если раздел свёрнут. В разделе **Почта Suchagent** выберите почтовый сервис, введите адрес и пароль приложения для IMAP. Нажмите **Подключить и проверить**. Для Gmail с двухэтапной проверкой можно [создать пароль приложения](https://myaccount.google.com/apppasswords). Хранение на этом ПК в открытом виде включается отдельно.
 4. Оставьте сервер DealHunter запущенным. Он проверит письма за последние 30 дней и продолжит проверять почту каждые 5 минут. Объявления появятся внизу страницы. Для уведомлений внутри DealHunter дополнительно сохраните поиск в приложении.
 
 Поиск на сайте выполняет [Suchagent](https://hilfe.willhaben.at/hc/de/articles/360021519039-Was-ist-der-Suchagent-und-wie-kann-ich-einen-erstellen). DealHunter видит только данные, которые попали в распознанные письма. Карточка с непрозрачной ссылкой или неоднозначной ценой может быть пропущена.
 
 ### Поиск на русском
 
-В [Willhaben](http://127.0.0.1:3000/#willhaben) введите **стойка для одежды в Вене до 15 евро** и нажмите **Подготовить поиск**. Можно начать с готового примера или воспользоваться **AI-поиском**. Выберите немецкое название, чтобы открыть соответствующий поиск на сайте. В DealHunter результаты из писем и импорта объединяют варианты названия и учитывают фильтры.
+В [Willhaben](http://127.0.0.1:3000/#willhaben) введите **стойка для одежды в Вене до 15 евро** и нажмите Enter. Можно начать с готового примера или воспользоваться **AI-поиском**. Выберите немецкое название, чтобы открыть соответствующий поиск. В DealHunter результаты из писем и импорта объединяют варианты названия и учитывают фильтры.
 
 | Если вы ищете | Что попробовать |
 |---|---|
@@ -64,7 +78,7 @@ npm run dev -- --hostname 127.0.0.1
 
 ### Как найти бесплатную мебель в Вене
 
-В [разделе Willhaben](http://127.0.0.1:3000/#willhaben) нажмите готовый пример под полем **Что ищем?** или введите свой запрос и нажмите **Подготовить поиск**. Можно использовать и **AI-поиск**.
+В [разделе Willhaben](http://127.0.0.1:3000/#willhaben) нажмите готовый пример под полем **Что ищем?** или введите свой запрос и нажмите Enter. Можно использовать и **AI-поиск**.
 
 | Запрос | Что открыть в разделе «Отдают даром на Willhaben» |
 |---|---|

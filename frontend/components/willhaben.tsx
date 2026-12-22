@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Inbox,
@@ -13,15 +13,20 @@ import {
   Play,
   Search,
   LoaderCircle,
+  PanelsTopLeft,
 } from "lucide-react";
 import { useStore } from "@/lib/context";
 import { api, date, type Filters, type T, type Results } from "@/lib/data";
 import {
   KeywordLinks,
+  canShow,
+  desktopBridge,
   marketUrl,
   priceLimit,
   seatLabel,
   SeatingLinks,
+  showInPanel,
+  useViewer,
 } from "./market-link";
 import { Button } from "./ui/button";
 import { Grid } from "./browse";
@@ -379,12 +384,42 @@ function Setup({
   checking: (value: boolean) => void;
 }) {
   const { data, t, results, query, task } = useStore();
+  const { available, native, show } = useViewer();
   const cache = useQueryClient();
   const [value, setValue] = useState(
     query || results?.filters.model || results?.filters.keywords?.[0] || "",
   );
   const [error, invalid] = useState(false);
-  async function prepare(text: string) {
+  const [viewing, setViewing] = useState(false);
+  useEffect(() => {
+    const bridge = desktopBridge();
+    if (!bridge) return;
+    function receive({
+      data,
+    }: MessageEvent<{ query?: string; filters?: Filters }>) {
+      if (!data?.filters || !canShow(data.filters)) return;
+      setValue(
+        data.query || data.filters.keywords?.[0] || data.filters.model || "",
+      );
+      setFilters(data.filters);
+      setViewing(true);
+      invalid(false);
+      showInPanel(data.filters);
+      window.scrollTo(0, 0);
+    }
+    bridge.addEventListener("message", receive);
+    bridge.postMessage("ready");
+    return () => bridge.removeEventListener("message", receive);
+  }, [setFilters]);
+
+  async function prepare(text: string, live = available) {
+    if (pending || !text.trim()) return;
+    setViewing(live);
+    if (native && !live) desktopBridge()?.postMessage("hide");
+    if (filters && value === text && live) {
+      await show(filters, text);
+      return;
+    }
     checking(true);
     setValue(text);
     setFilters(undefined);
@@ -397,6 +432,9 @@ function Setup({
       });
       cache.setQueryData(["willhaben-matches", response.filters], response);
       setFilters(response.filters);
+      if (live && !canShow(response.filters))
+        desktopBridge()?.postMessage("hide");
+      if (live) await show(response.filters, text);
     } catch {
       invalid(true);
     } finally {
@@ -413,15 +451,33 @@ function Setup({
           <Radio size={21} />
         </i>
         <h2>
-          {t("Поиск на Willhaben", "Search Willhaben", "Suche auf willhaben")}
+          {available
+            ? t("Объявления сейчас", "Live listings", "Aktuelle Anzeigen")
+            : t(
+                "Поиск на Willhaben",
+                "Search Willhaben",
+                "Suche auf willhaben",
+              )}
         </h2>
       </div>
       <p>
-        {t(
-          "Ссылки откроют текущие объявления на сайте. Внизу страницы появятся совпадения из писем и импорта.",
-          "Links open current offers on the site. Matches from emails and imports appear below.",
-          "Die Links öffnen aktuelle Anzeigen auf willhaben. Treffer aus E-Mails und Importen erscheinen unten.",
-        )}
+        {available
+          ? native
+            ? t(
+                "Оригинальные объявления Willhaben появятся справа. Почта для просмотра не нужна.",
+                "Browse Willhaben results on the right. No mailbox required.",
+                "Originalanzeigen von willhaben erscheinen rechts. Kein Postfach nötig.",
+              )
+            : t(
+                "DealHunter для Windows покажет выдачу Willhaben рядом с поиском. Подключать почту не нужно.",
+                "DealHunter for Windows shows Willhaben next to your search. No mailbox required.",
+                "DealHunter für Windows zeigt willhaben neben der Suche. Kein Postfach nötig.",
+              )
+          : t(
+              "Ссылки откроют текущие объявления на сайте. Внизу страницы появятся совпадения из писем и импорта.",
+              "Links open current offers on the site. Matches from emails and imports appear below.",
+              "Die Links öffnen aktuelle Anzeigen auf willhaben. Treffer aus E-Mails und Importen erscheinen unten.",
+            )}
       </p>
       <form
         onSubmit={async (e) => {
@@ -478,17 +534,49 @@ function Setup({
             </button>
           ))}
         </div>
-        {!filters && (
-          <Button disabled={pending || !value.trim()} variant="outline">
-            <Search />
-            {t("Подготовить поиск", "Prepare search", "Suche vorbereiten")}
-          </Button>
+        {available && (!filters || canShow(filters)) ? (
+          <div className="live-actions">
+            <Button disabled={pending || !value.trim()} type="submit">
+              {pending ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <PanelsTopLeft />
+              )}
+              {t("Показать объявления", "Show listings", "Anzeigen ansehen")}
+            </Button>
+            {!filters && (
+              <button
+                className="link"
+                type="button"
+                disabled={pending || !value.trim()}
+                onClick={() => prepare(value, false)}
+              >
+                {t("Только локально", "Search locally", "Nur lokal")}
+              </button>
+            )}
+          </div>
+        ) : (
+          !filters && (
+            <Button disabled={pending || !value.trim()} variant="outline">
+              <Search />
+              {t("Подготовить поиск", "Prepare search", "Suche vorbereiten")}
+            </Button>
+          )
         )}
       </form>
       {error && (
         <p role="alert">
           {t("Уточните запрос", "Refine your query", "Suche präzisieren")}
         </p>
+      )}
+      {available && (
+        <small className="live-note">
+          {t(
+            "При просмотре Willhaben получит поисковые слова и фильтры. В базу DealHunter попадают только письма и импорт.",
+            "Willhaben receives search terms and filters when viewing. Only alerts and imports enter your catalog.",
+            "Beim Anzeigen erhält willhaben Suchbegriffe und Filter. Nur E-Mails und Importe landen im Katalog.",
+          )}
+        </small>
       )}
       {filters && (
         <>
@@ -506,51 +594,104 @@ function Setup({
                 <span key={i}>{text}</span>
               ))}
           </div>
+          {available &&
+          (filters.radius_km ||
+            (filters.city && filters.city !== "Wien") ||
+            filters.condition ||
+            filters.delivery_available != null ||
+            filters.required_features?.length) ? (
+            <p className="wh-error">
+              {t(
+                "Дополнительные фильтры и города кроме Вены уточните в выдаче Willhaben.",
+                "Set additional filters and locations outside Vienna in Willhaben.",
+                "Zusatzfilter und Orte außerhalb Wiens auf willhaben einstellen.",
+              )}
+            </p>
+          ) : null}
           {filters.keywords?.length ? (
-            <KeywordLinks filters={filters} change={setFilters} />
+            <KeywordLinks
+              key={filters.keywords.join("|")}
+              filters={filters}
+              selectTerm={(term) => {
+                const next = {
+                  ...filters,
+                  keywords: [
+                    term,
+                    ...(filters.keywords || []).filter((k) => k !== term),
+                  ],
+                };
+                setFilters(next);
+                setViewing(true);
+                showInPanel(next);
+              }}
+              change={(f) => {
+                setFilters(f);
+                if (native && viewing) showInPanel(f);
+              }}
+            />
           ) : seatLabel(filters.category, t) ? (
             <SeatingLinks filters={filters} />
           ) : (
-            <Button asChild>
-              <a
-                href={marketUrl(filters)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t(
-                  "Открыть поиск на Willhaben",
-                  "Open search on Willhaben",
-                  "Suche auf willhaben öffnen",
-                )}{" "}
-                <ExternalLink />
-              </a>
-            </Button>
+            !native && (
+              <Button asChild>
+                <a
+                  href={marketUrl(filters)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t(
+                    "Открыть поиск на Willhaben",
+                    "Open search on Willhaben",
+                    "Suche auf willhaben öffnen",
+                  )}{" "}
+                  <ExternalLink />
+                </a>
+              </Button>
+            )
           )}
         </>
       )}
-      <ol>
-        <li>
+      <details open={!available}>
+        <summary>
           {t(
-            "Проверьте цену, город и характеристики на Willhaben.",
-            "Check price, location and features on Willhaben.",
-            "Preis, Ort und Merkmale auf willhaben prüfen.",
+            "Как получать уведомления",
+            "How to get alerts",
+            "Benachrichtigungen einrichten",
           )}
-        </li>
-        <li>
-          {t(
-            "Нажмите «Suchagent aktivieren» и выберите E-Mail.",
-            "Click “Suchagent aktivieren” and select E-Mail.",
-            "„Suchagent aktivieren“ wählen und E-Mail einschalten.",
-          )}
-        </li>
-        <li>
-          {t(
-            "Оставьте DealHunter запущенным. Новые предложения из писем появятся ниже.",
-            "Keep DealHunter running. New offers from email will appear below.",
-            "DealHunter laufen lassen. Neue Angebote aus E-Mails erscheinen unten.",
-          )}
-        </li>
-      </ol>
+        </summary>
+        <ol>
+          <li>
+            {t(
+              "Проверьте цену, город и характеристики на Willhaben.",
+              "Check price, location and features on Willhaben.",
+              "Preis, Ort und Merkmale auf willhaben prüfen.",
+            )}
+          </li>
+          <li>
+            {t(
+              "Нажмите «Suchagent aktivieren» и выберите E-Mail.",
+              "Click “Suchagent aktivieren” and select E-Mail.",
+              "„Suchagent aktivieren“ wählen und E-Mail einschalten.",
+            )}
+          </li>
+          <li>
+            {t(
+              "Оставьте DealHunter запущенным. Новые предложения из писем появятся ниже.",
+              "Keep DealHunter running. New offers from email will appear below.",
+              "DealHunter laufen lassen. Neue Angebote aus E-Mails erscheinen unten.",
+            )}
+          </li>
+        </ol>
+        <a
+          className="link"
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://hilfe.willhaben.at/hc/de/articles/360021519039-Was-ist-der-Suchagent-und-wie-kann-ich-einen-erstellen"
+        >
+          {t("Инструкция Willhaben", "Willhaben guide", "Willhaben-Hilfe")}
+          <ExternalLink size={14} />
+        </a>
+      </details>
       {filters && value.trim() && (
         <Button
           disabled={saved}
@@ -581,21 +722,13 @@ function Setup({
               )}
         </Button>
       )}
-      <a
-        className="link"
-        target="_blank"
-        rel="noopener noreferrer"
-        href="https://hilfe.willhaben.at/hc/de/articles/360021519039-Was-ist-der-Suchagent-und-wie-kann-ich-einen-erstellen"
-      >
-        {t("Инструкция Willhaben", "Willhaben guide", "Willhaben-Hilfe")}
-        <ExternalLink size={14} />
-      </a>
     </section>
   );
 }
 
 export function Willhaben() {
   const { t, data, search, query, results } = useStore();
+  const { available } = useViewer();
   const [pending, checking] = useState(false);
   const [filters, setFilters] = useState<Filters | undefined>(
     query.trim() ||
@@ -624,43 +757,76 @@ export function Willhaben() {
     <>
       <div className="bar">
         <h1>Willhaben</h1>
-        <span
-          className={
-            "state " +
-            (!box.configured || box.paused || box.state.error ? "paused" : "")
-          }
-        >
-          {!box.configured
-            ? t("Нет подключения", "Disconnected", "Nicht verbunden")
-            : box.paused
-              ? t("Пауза", "Paused", "Pausiert")
-              : box.state.error
-                ? t("Ошибка почты", "Mail error", "Mailfehler")
-                : t("Автопоиск включён", "Auto sync on", "Abruf aktiv")}
-        </span>
+        {available ? (
+          <span className="state">
+            {t(
+              "Просмотр без почты",
+              "Browse without email",
+              "Ohne E-Mail ansehen",
+            )}
+          </span>
+        ) : (
+          <span
+            className={
+              "state " +
+              (!box.configured || box.paused || box.state.error ? "paused" : "")
+            }
+          >
+            {!box.configured
+              ? t("Нет подключения", "Disconnected", "Nicht verbunden")
+              : box.paused
+                ? t("Пауза", "Paused", "Pausiert")
+                : box.state.error
+                  ? t("Ошибка почты", "Mail error", "Mailfehler")
+                  : t("Автопоиск включён", "Auto sync on", "Abruf aktiv")}
+          </span>
+        )}
       </div>
-      <div className="wh-grid">
-        <Mailbox />
+      <div className={available ? "wh-grid wh-live" : "wh-grid"}>
         <Setup
           filters={filters}
           setFilters={setFilters}
           pending={pending}
           checking={checking}
         />
+        {available ? (
+          <details className="wh-mail" open={!!box.state.error}>
+            <summary>
+              <MailCheck size={18} />
+              {t(
+                "Уведомления по почте",
+                "Email alerts",
+                "E-Mail-Benachrichtigungen",
+              )}
+              <span className="state">
+                {box.state.error
+                  ? t("Ошибка", "Error", "Fehler")
+                  : box.configured && !box.paused
+                    ? t("Включены", "On", "Aktiv")
+                    : t("Необязательно", "Optional", "Optional")}
+              </span>
+            </summary>
+            <Mailbox />
+          </details>
+        ) : (
+          <Mailbox />
+        )}
       </div>
       <div className="section">
         <h2>
-          {filters
-            ? t(
-                "Совпадения в DealHunter",
-                "Matches in DealHunter",
-                "Treffer in DealHunter",
-              )
-            : t(
-                "Объявления Willhaben",
-                "Willhaben listings",
-                "Willhaben-Anzeigen",
-              )}{" "}
+          {available
+            ? t("Письма и импорт", "Email and imports", "E-Mails und Importe")
+            : filters
+              ? t(
+                  "Совпадения в DealHunter",
+                  "Matches in DealHunter",
+                  "Treffer in DealHunter",
+                )
+              : t(
+                  "Объявления Willhaben",
+                  "Willhaben listings",
+                  "Willhaben-Anzeigen",
+                )}{" "}
           <span>{pending ? "…" : items.length}</span>
         </h2>
         {filters ? (
@@ -694,30 +860,42 @@ export function Willhaben() {
         <div className="panel empty">
           <Inbox />
           <h3>
-            {filters
+            {available
               ? t(
-                  "В полученных объявлениях совпадений пока нет",
-                  "No matches in received listings yet",
-                  "Noch keine Treffer in empfangenen Anzeigen",
+                  "Пока нет сохранённых объявлений",
+                  "No stored listings yet",
+                  "Noch keine gespeicherten Anzeigen",
                 )
-              : t(
-                  "Предложений пока нет",
-                  "No offers yet",
-                  "Noch keine Angebote",
-                )}
+              : filters
+                ? t(
+                    "В полученных объявлениях совпадений пока нет",
+                    "No matches in received listings yet",
+                    "Noch keine Treffer in empfangenen Anzeigen",
+                  )
+                : t(
+                    "Предложений пока нет",
+                    "No offers yet",
+                    "Noch keine Angebote",
+                  )}
           </h3>
           <p>
-            {filters
+            {available
               ? t(
-                  "Откройте поиск на Willhaben выше, чтобы посмотреть, что доступно сейчас.",
-                  "Use the Willhaben links above to see current offers.",
-                  "Aktuelle Angebote über die willhaben-Links oben öffnen.",
+                  "Для просмотра свежих предложений нажмите «Показать объявления» выше.",
+                  "Use Show listings above to browse current offers.",
+                  "Für aktuelle Angebote oben auf „Anzeigen ansehen“ klicken.",
                 )
-              : t(
-                  "Здесь появятся объявления из уведомлений и сохранённых ссылок Willhaben. Демо-товары скрыты.",
-                  "Offers from alerts and saved Willhaben links will appear here. Demo offers are hidden.",
-                  "Angebote aus Benachrichtigungen und gespeicherten Links erscheinen hier. Demoartikel sind ausgeblendet.",
-                )}
+              : filters
+                ? t(
+                    "Откройте поиск на Willhaben выше, чтобы посмотреть, что доступно сейчас.",
+                    "Use the Willhaben links above to see current offers.",
+                    "Aktuelle Angebote über die willhaben-Links oben öffnen.",
+                  )
+                : t(
+                    "Здесь появятся объявления из уведомлений и сохранённых ссылок Willhaben. Демо-товары скрыты.",
+                    "Offers from alerts and saved Willhaben links will appear here. Demo offers are hidden.",
+                    "Angebote aus Benachrichtigungen und gespeicherten Links erscheinen hier. Demoartikel sind ausgeblendet.",
+                  )}
           </p>
         </div>
       )}

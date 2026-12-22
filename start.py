@@ -15,6 +15,8 @@ API = ROOT / "backend"
 WEB = ROOT / "frontend"
 PY = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 BUNDLE = WEB / ".next/standalone"
+DESKTOP = ROOT / "desktop"
+VIEWER = DESKTOP / "bin/Release/net8.0-windows/DealHunter.exe"
 
 
 def ready(port):
@@ -69,6 +71,45 @@ def setup():
     check([npm, "run", "build"], WEB)
 
 
+def build_viewer():
+    if os.name != "nt" or os.getenv("DH_DESKTOP") == "0":
+        return False
+    sources = [
+        *DESKTOP.glob("*.cs"),
+        *DESKTOP.glob("*.csproj"),
+        DESKTOP / "packages.lock.json",
+    ]
+    if VIEWER.exists() and all(
+        src.stat().st_mtime <= VIEWER.stat().st_mtime for src in sources
+    ):
+        return True
+    dotnet = shutil.which("dotnet")
+    if dotnet:
+        try:
+            check([dotnet, "restore", "--locked-mode"], DESKTOP)
+            check([dotnet, "build", "-c", "Release", "--no-restore"], DESKTOP)
+            return VIEWER.exists()
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    print(
+        "Desktop unavailable. Install .NET 8 SDK and Edge WebView2 for in-app browsing."
+    )
+    return False
+
+
+def open_viewer():
+    request = urllib.request.Request(
+        "http://127.0.0.1:3000/api/desktop",
+        data=b"{}",
+        headers={"Origin": "http://127.0.0.1:3000", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status == 200
+    except OSError:
+        return False
+
+
 def main():
     if (
         sys.version_info < (3, 12)
@@ -77,6 +118,8 @@ def main():
     ):
         raise SystemExit("Install Python 3.12+ and Node.js 24 with npm.")
     if ready(3000) or ready(8000):
+        if "--desktop" in sys.argv and ready(3000) and ready(8000) and open_viewer():
+            return
         raise SystemExit(
             "Port 3000 or 8000 already in use. If running, open http://127.0.0.1:3000"
         )
@@ -86,6 +129,7 @@ def main():
     shutil.copytree(WEB / "public", BUNDLE / "public", dirs_exist_ok=True)
     shutil.copytree(WEB / ".next/static", BUNDLE / ".next/static", dirs_exist_ok=True)
     env = dict(os.environ, PYTHONUTF8="1", MCP_URL="http://127.0.0.1:8000/mcp")
+    env["DH_DESKTOP"] = "1" if build_viewer() else "0"
     if os.name == "nt":
         env["WH_NATIVE_ENV"] = str(
             Path(env["LOCALAPPDATA"]) / "DealHunterAI" / "willhaben.env"
@@ -131,6 +175,8 @@ def main():
             "DealHunter AI is ready at http://127.0.0.1:3000. Press Ctrl+C to stop.",
             flush=True,
         )
+        if "--desktop" in sys.argv and env["DH_DESKTOP"] == "1":
+            open_viewer()
         while all(child.poll() is None for child in children):
             time.sleep(1)
     except KeyboardInterrupt:

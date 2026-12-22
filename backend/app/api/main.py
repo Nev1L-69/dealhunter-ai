@@ -16,7 +16,7 @@ from app.providers.imports import ImportRequest, ingest
 from app.providers.inbox import Account
 from app.repositories.catalog import get
 from app.schemas.search import Preferences, Save, Search
-from app.services import alerts
+from app.services import alerts, desktop
 from app.services import catalog as svc
 from app.services.ranking import iso
 from app.workers.jobs import jobs
@@ -82,6 +82,15 @@ def search(data: Search):
         return svc.search(db, data)
 
 
+@app.post("/api/desktop")
+def open_desktop(request: Request, data: Search):
+    if request.headers.get("origin") not in ("http://127.0.0.1:3000", "http://localhost:3000"):
+        return JSONResponse({"error": "Local UI required"}, 403)
+    if not desktop.show(data):
+        return JSONResponse({"error": "Desktop unavailable"}, 503)
+    return {"opened": True}
+
+
 @app.get("/api/listings/{key}")
 def listing(key: int):
     with Session() as db:
@@ -117,6 +126,7 @@ def workspace():
             saved=svc.saved(db),
             notifications=notifications,
             mailbox=alerts.status(),
+            desktop_ready=desktop.available(),
             ai_ready=bool(os.getenv("OPENAI_API_KEY") and os.getenv("ENABLE_OPENAI") == "1"),
             telegram_ready=bool(
                 os.getenv("TELEGRAM_CHAT_ID", "").isdecimal()

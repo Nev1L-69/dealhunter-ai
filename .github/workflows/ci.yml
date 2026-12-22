@@ -3,6 +3,16 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: dotnet restore desktop/DealHunter.csproj --locked-mode
+      - run: dotnet build desktop/DealHunter.csproj -c Release --no-restore
+      - run: |
+          $test = Start-Process -FilePath '.\desktop\bin\Release\net8.0-windows\DealHunter.exe' -ArgumentList '--smoke' -WindowStyle Hidden -Wait -PassThru
+          exit $test.ExitCode
   backend:
     runs-on: ubuntu-latest
     steps:

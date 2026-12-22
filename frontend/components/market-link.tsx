@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ExternalLink } from "lucide-react";
-import { money, type Filters, type T } from "@/lib/data";
+import { ExternalLink, PanelsTopLeft } from "lucide-react";
+import { api, money, type Filters, type T } from "@/lib/data";
 import { useStore } from "@/lib/context";
 import { Button } from "./ui/button";
 
@@ -48,12 +48,11 @@ function categoryPath(category?: string) {
   }
 }
 
-export function marketUrl(
+function marketFields(
   f: Filters,
   path = categoryPath(f.category),
   keyword?: string,
 ) {
-  const params = new URLSearchParams();
   const words =
     [
       f.brand,
@@ -64,37 +63,139 @@ export function marketUrl(
     ]
       .filter(Boolean)
       .join(" ") || (path ? "" : f.category);
-  if (words) params.set("keyword", words);
-  const free = f.max_price === 0;
-  if (!free && f.min_price != null)
-    params.set("PRICE_FROM", String(f.min_price));
-  if (!free && f.max_price != null) params.set("PRICE_TO", String(f.max_price));
-  if (f.city?.toLowerCase() === "wien" && !f.radius_km)
-    params.set("areaId", "900");
+  return {
+    Keyword: words || "",
+    Category: path,
+    Min: f.min_price,
+    Max: f.max_price,
+    Vienna: f.city?.toLowerCase() === "wien" && !f.radius_km,
+  };
+}
+
+export function marketUrl(f: Filters, path?: string, keyword?: string) {
+  const { Keyword, Category, Min, Max, Vienna } = marketFields(
+    f,
+    path,
+    keyword,
+  );
+  const params = new URLSearchParams();
+  if (Keyword) params.set("keyword", Keyword);
+  const free = Max === 0;
+  if (!free && Min != null) params.set("PRICE_FROM", String(Min));
+  if (!free && Max != null) params.set("PRICE_TO", String(Max));
+  if (Vienna) params.set("areaId", "900");
   const root = "https://www.willhaben.at/iad/kaufen-und-verkaufen/";
   return (
     root +
     (free ? "zu-verschenken/" : "") +
     "marktplatz" +
-    (path ? "/" + path : "") +
+    (Category ? "/" + Category : "") +
     (params.size ? "?" + params : "")
+  );
+}
+
+type Bridge = {
+  postMessage: (
+    command: ReturnType<typeof marketFields> | "ready" | "hide",
+  ) => void;
+  addEventListener: (
+    type: "message",
+    receive: (event: MessageEvent) => void,
+  ) => void;
+  removeEventListener: (
+    type: "message",
+    receive: (event: MessageEvent) => void,
+  ) => void;
+};
+
+export function desktopBridge() {
+  if (typeof window === "undefined" || location.search !== "?desktop=1") return;
+  return (window as Window & { chrome?: { webview?: Bridge } }).chrome?.webview;
+}
+
+function firstSearch(f: Filters) {
+  if (f.category?.includes("oder Sessel"))
+    return marketFields(f, armchairs, "");
+  return marketFields(f);
+}
+
+export function canShow(f: Filters) {
+  const s = firstSearch(f);
+  return (
+    !/[а-яё@:\\\p{C}]|www\.|\/\//iu.test(s.Keyword) &&
+    !!(s.Keyword || s.Category || s.Min != null || s.Max != null || s.Vienna)
+  );
+}
+
+export function showInPanel(f: Filters) {
+  if (canShow(f)) desktopBridge()?.postMessage(firstSearch(f));
+}
+
+export function useViewer() {
+  const { data, t, toast } = useStore();
+  const native = !!desktopBridge();
+  const available = !!data.desktop_ready || native;
+  async function show(f: Filters, query: string) {
+    if (!available || !canShow(f)) return;
+    if (native) return showInPanel(f);
+    try {
+      await api("desktop", "POST", { query, filters: f });
+      toast(
+        t(
+          "Поиск открыт в DealHunter для Windows",
+          "Opened in DealHunter for Windows",
+          "In DealHunter für Windows geöffnet",
+        ),
+      );
+    } catch {
+      toast(
+        t(
+          "Не удалось открыть окно. Перезапустите DealHunter.cmd.",
+          "Cannot open the viewer. Restart DealHunter.cmd.",
+          "Fenster nicht verfügbar. DealHunter.cmd neu starten.",
+        ),
+      );
+    }
+  }
+  return { native, available, show };
+}
+
+export function ViewerButton({
+  filters,
+  query,
+}: {
+  filters: Filters;
+  query: string;
+}) {
+  const { t } = useStore();
+  const { available, show } = useViewer();
+  if (!available || !canShow(filters)) return null;
+  return (
+    <Button onClick={() => show(filters, query)}>
+      <PanelsTopLeft />
+      {t("Показать в приложении", "View in app", "In der App anzeigen")}
+    </Button>
   );
 }
 
 export function KeywordLinks({
   filters: f,
   change,
+  selectTerm,
 }: {
   filters: Filters;
   change: (filters: Filters) => void;
+  selectTerm?: (term: string) => void;
 }) {
   const { t } = useStore();
   const terms = f.keywords || [];
   const [custom, setCustom] = useState("");
   const [editing, edit] = useState(false);
+  const [picked, pick] = useState("");
+  const native = desktopBridge();
   if (!terms.length) return null;
   const uncertain = /[а-яё]/i.test(terms[0]);
-  const valid = !!custom.trim() && !/[а-яё@]|:\/\//i.test(custom);
+  const valid = !!custom.trim() && canShow({ keywords: [custom.trim()] });
   return (
     <section className="seat-links keyword-links">
       <div className="keyword-title">
@@ -131,22 +232,39 @@ export function KeywordLinks({
       ) : (
         <>
           <div>
-            {terms.map((term, i) => (
-              <Button
-                asChild
-                key={term}
-                variant={i === 0 ? "default" : "outline"}
-              >
-                <a
-                  href={marketUrl(f, undefined, term)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+            {terms.map((term, i) =>
+              native ? (
+                <Button
+                  key={term}
+                  type="button"
+                  variant={
+                    (picked ? picked === term : i === 0) ? "default" : "outline"
+                  }
+                  onClick={() => {
+                    if (selectTerm) return selectTerm(term);
+                    pick(term);
+                    native.postMessage(marketFields(f, undefined, term));
+                  }}
                 >
                   {term}
-                  <ExternalLink size={14} />
-                </a>
-              </Button>
-            ))}
+                </Button>
+              ) : (
+                <Button
+                  asChild
+                  key={term}
+                  variant={i === 0 ? "default" : "outline"}
+                >
+                  <a
+                    href={marketUrl(f, undefined, term)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {term}
+                    <ExternalLink size={14} />
+                  </a>
+                </Button>
+              ),
+            )}
           </div>
           <p>
             {terms[0].startsWith("Kleiderständer")
@@ -155,11 +273,17 @@ export function KeywordLinks({
                   "Kleiderständer is a clothes rack, Kleiderstange a rail and Rollgarderobe a rolling rack.",
                   "Kleiderständer, Kleiderstange oder eine fahrbare Rollgarderobe auswählen.",
                 )
-              : t(
-                  "Нажмите на подходящее название, чтобы открыть объявления на сайте.",
-                  "Choose a term to see listings on the site.",
-                  "Suchbegriff wählen, um Anzeigen auf der Website zu öffnen.",
-                )}
+              : native
+                ? t(
+                    "Выберите другое название, чтобы обновить выдачу справа.",
+                    "Choose another term to refresh the results on the right.",
+                    "Begriff wählen, um die Ergebnisse rechts zu ändern.",
+                  )
+                : t(
+                    "Нажмите на подходящее название, чтобы открыть объявления на сайте.",
+                    "Choose a term to see listings on the site.",
+                    "Suchbegriff wählen, um Anzeigen auf der Website zu öffnen.",
+                  )}
           </p>
         </>
       )}
@@ -211,26 +335,21 @@ export function KeywordLinks({
 
 export function SeatingLinks({ filters: f }: { filters: Filters }) {
   const { t } = useStore();
+  const native = desktopBridge();
   const kind = categoryPath(f.category);
   if (!kind) return null;
   const small = f.category?.startsWith("2-Sitzer");
-  const choices: [string, string][] = [];
+  const choices: [string, string, string][] = [];
   if (kind !== sofas) {
-    choices.push([
-      t("Мягкие кресла", "Armchairs", "Fauteuils"),
-      marketUrl(f, armchairs, ""),
-    ]);
-    choices.push(["Sessel", marketUrl(f, seating, "Sessel")]);
+    choices.push([t("Мягкие кресла", "Armchairs", "Fauteuils"), armchairs, ""]);
+    choices.push(["Sessel", seating, "Sessel"]);
   }
   if (kind !== armchairs) {
     if (small) {
-      choices.push(["2-Sitzer", marketUrl(f, sofas, "2-Sitzer")]);
-      choices.push(["Zweisitzer", marketUrl(f, sofas, "Zweisitzer")]);
+      choices.push(["2-Sitzer", sofas, "2-Sitzer"]);
+      choices.push(["Zweisitzer", sofas, "Zweisitzer"]);
     }
-    choices.push([
-      t("Все диваны", "All sofas", "Alle Sofas"),
-      marketUrl(f, sofas, ""),
-    ]);
+    choices.push([t("Все диваны", "All sofas", "Alle Sofas"), sofas, ""]);
   }
   return (
     <div className="seat-links">
@@ -248,13 +367,28 @@ export function SeatingLinks({ filters: f }: { filters: Filters }) {
             )}
       </strong>
       <div>
-        {choices.map(([label, url]) => (
-          <Button key={label} variant="outline" asChild>
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              {label} <ExternalLink size={14} />
-            </a>
-          </Button>
-        ))}
+        {choices.map(([label, path, term]) =>
+          native ? (
+            <Button
+              key={label}
+              variant="outline"
+              type="button"
+              onClick={() => native.postMessage(marketFields(f, path, term))}
+            >
+              {label}
+            </Button>
+          ) : (
+            <Button key={label} variant="outline" asChild>
+              <a
+                href={marketUrl(f, path, term)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {label} <ExternalLink size={14} />
+              </a>
+            </Button>
+          ),
+        )}
       </div>
       {small && (
         <p>

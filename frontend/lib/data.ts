@@ -74,6 +74,7 @@ export interface Preferences {
   ai: boolean;
 }
 export interface Workspace extends Results {
+  desktop_ready?: boolean;
   mailbox: {
     configured: boolean;
     mode: string;
