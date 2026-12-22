@@ -27,7 +27,9 @@ import {
   Check,
   TriangleAlert,
   ScanSearch,
+  Radio,
 } from "lucide-react";
+import { Willhaben } from "@/components/willhaben";
 import { Button } from "@/components/ui/button";
 import { api, translate, Filters, Workspace, Results } from "@/lib/data";
 import { Context, Task } from "@/lib/context";
@@ -80,7 +82,12 @@ function App() {
       api<Results>("agent", "POST", { query, filters, limit: 200 }),
   });
   function search(query: string, filters: Filters = {}) {
-    lookup.mutate({ query, filters });
+    lookup.mutate({
+      query,
+      filters: data?.mailbox.configured
+        ? { source: "willhaben", ...filters }
+        : filters,
+    });
     go("search");
   }
   useEffect(() => {
@@ -184,6 +191,12 @@ function App() {
     ["overview", t("Обзор", "Overview", "Übersicht"), LayoutDashboard, 0],
     ["search", t("AI-поиск", "AI Search", "KI-Suche"), Sparkles, 0],
     [
+      "willhaben",
+      "Willhaben",
+      Radio,
+      data.items.filter((x) => x.source === "willhaben").length,
+    ],
+    [
       "saved",
       t("Мои поиски", "Saved searches", "Suchaufträge"),
       Bookmark,
@@ -282,9 +295,9 @@ function App() {
           </a>
           <nav>
             <small>{t("Меню", "Menu", "Menü")}</small>
-            {links.slice(0, 5)}
+            {links.slice(0, 6)}
             <small>{t("Система", "System", "System")}</small>
-            {links.slice(5)}
+            {links.slice(6)}
           </nav>
           <div className="aside-bottom">
             <button
@@ -342,11 +355,17 @@ function App() {
             <ChevronRight size={14} className="crumb" />
             <strong>{title}</strong>
             <div className="flex-1" />
-            <button className="demo" onClick={() => setUpload(true)}>
-              <Database size={14} />
-              {imported
-                ? t("Демо + импорт", "Demo + imports", "Demo + Import")
-                : t("Демо-режим", "Demo mode", "Demomodus")}
+            <button className="demo" onClick={() => go("willhaben")}>
+              {data.mailbox.configured ? (
+                <Radio size={14} />
+              ) : (
+                <Database size={14} />
+              )}
+              {data.mailbox.configured
+                ? "Willhaben"
+                : imported
+                  ? t("Демо + импорт", "Demo + imports", "Demo + Import")
+                  : t("Демо-режим", "Demo mode", "Demomodus")}
             </button>
             <span className="divider" />
             <Button
@@ -374,6 +393,8 @@ function App() {
           <main key={path}>
             {page === "search" ? (
               <Search />
+            ) : page === "willhaben" ? (
+              <Willhaben />
             ) : page === "saved" ? (
               <SavedPage />
             ) : page === "favorites" ? (

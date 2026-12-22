@@ -27,5 +27,29 @@ Local environment has Python 3.12 and Node. Docker was not found on PATH.
   search, filtering, price changes, target alerts, saved searches and comparison.
   Codex CLI discovered 12 tools and completed a search through an isolated HTTP registration.
   GitHub Actions built the Compose stack and verified PostgreSQL, the UI proxy and MCP.
-  No live OpenAI charges or Telegram messages were initiated. The data source
-  for real offers is explicit personal import. Direct marketplace crawling is excluded.
+  No live OpenAI charges or Telegram messages were initiated. That release used
+  personal imports for real offers. Direct marketplace crawling remains excluded.
+
+## Automatic Willhaben offers
+
+- [x] Review the official Suchagent flow and the project's no-scraping constraint.
+- [x] Implement IMAPS in read-only mode. Validate sender, links,
+  prices and message size. Reuse catalog upserts and the saved-search monitor.
+- [x] Add setup, source selection, an action to open a matching search on
+  Willhaben, background synchronization and a visible status.
+- [x] Verify on synthetic multipart mail, migration, backend and browser checks.
+
+Verification for the mailbox feature
+
+- 27 tests passed. A synthetic IMAP peer over a local socket pair exercised
+  EXAMINE, BODY.PEEK, message filtering, duplicate UIDs and repeated offers,
+  UID validity changes, pause, resume, authentication failures, price history and alerts.
+  TLS certificate and host verification settings were asserted. No live mailbox,
+  real Suchagent email, external search results or TLS handshake were tested.
+- Ruff lint and format, SQLite migration and Alembic check, native Windows
+  PostgreSQL upgrade and HTTP/MCP smoke tests passed. The smoke check includes
+  mailbox status and the Willhaben-only source filter.
+- TypeScript, ESLint and the production build passed. Playwright checked the
+  setup page at desktop and 390px widths and the local link for MacBook Air M2,
+  Vienna and €600. Simulated responses exercised connect, pause, resume,
+  check now and hiding demo offers after connecting.

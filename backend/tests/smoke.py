@@ -10,6 +10,10 @@ from app.mcp_client.client import connect
 
 async def main():
     async with httpx.AsyncClient(base_url="http://127.0.0.1:8000/api/", timeout=40) as c:
+        mailbox = (await c.get("willhaben")).raise_for_status().json()
+        assert mailbox["interval"] == 5 and "gmail" in mailbox["providers"]
+        offers = await c.post("search", json={"filters": {"source": "willhaben"}})
+        assert all(x["source"] == "willhaben" for x in offers.raise_for_status().json()["items"])
         response = await c.post(
             "agent",
             json={

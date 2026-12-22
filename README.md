@@ -1,8 +1,8 @@
 # DealHunter AI
 
-A personal search assistant for second-hand shopping in Austria. Describe what you need in Russian, German or English, check the asking price against comparable listings and save the criteria for future imports.
+A personal search assistant for second-hand shopping in Austria. Describe what you need in Russian, German or English, check asking prices against comparable listings and follow new offers from Willhaben email alerts.
 
-**The bundled inventory is fictional.** All 144 German-language demo offers, price histories and generated product illustrations are labelled in the interface. The application never scrapes Willhaben. Personal data enters the catalog only through an explicit import. You can try the entire local search flow without credentials.
+**The bundled inventory is fictional.** All 144 German-language demo offers, price histories and generated product illustrations are labelled in the interface. Offline search works without credentials. For real offers, connect your own [Suchagent email alerts](docs/imports.md#automatic-willhaben-alerts) or import listings manually. DealHunter never crawls Willhaben or downloads listing pages.
 
 ![DealHunter overview with four ranked demo products](docs/screens/overview.png)
 
@@ -38,7 +38,18 @@ cd frontend
 npm run dev -- --hostname 127.0.0.1
 ```
 
-## Try a search
+## Как включить автопоиск Willhaben
+
+1. Откройте [Willhaben в DealHunter](http://127.0.0.1:3000/#willhaben). Введите запрос, например `MacBook Air M2 до 600 евро в Вене`. Нажмите **Подготовить поиск** и **Открыть поиск на Willhaben**.
+2. На сайте проверьте фильтры, нажмите **Suchagent aktivieren** и включите **E-Mail**. Для каждого нового запроса это нужно сделать один раз. Если уже получаете письма, сразу переходите к следующему шагу.
+3. В разделе **Почта Suchagent** выберите почтовый сервис, введите адрес и пароль приложения для IMAP. Нажмите **Подключить и проверить**. Для Gmail с двухэтапной проверкой можно [создать пароль приложения](https://myaccount.google.com/apppasswords). Хранение на этом ПК в открытом виде включается отдельно.
+4. Оставьте сервер DealHunter запущенным. Он проверит письма за последние 30 дней и продолжит проверять почту каждые 5 минут. Объявления появятся внизу страницы. Для уведомлений внутри DealHunter дополнительно сохраните поиск в приложении.
+
+Поиск на сайте выполняет [Suchagent](https://hilfe.willhaben.at/hc/de/articles/360021519039-Was-ist-der-Suchagent-und-wie-kann-ich-einen-erstellen). DealHunter видит только данные, которые попали в распознанные письма. Карточка с непрозрачной ссылкой или неоднозначной ценой может быть пропущена.
+
+![Настройка почты и запроса Willhaben на примере MacBook](docs/screens/willhaben.png)
+
+## Try a demo search
 
 1. Open **Overview** and type `Найди MacBook Air M2 до 600 евро в Вене с 16 GB RAM, без повреждений и с хорошим аккумулятором`. The demo returns two Vienna listings at €549 and €583. Try `MacBook Air M2 bis 600 € in Wien` or `MacBook Air M2 under €600 in Vienna`.
 2. Inspect **Filters**. The local parser maps a good battery to at least 85% reported capacity. A request for no damage requires affirmative evidence. Check interpreted fields before saving.
@@ -70,6 +81,8 @@ flowchart LR
     API --> Services[Catalog and ranking services]
     MCP --> Services
     Providers[Demo and personal imports] -->|validated upsert| DB[(PostgreSQL)]
+    Jobs --> Inbox[Read-only Suchagent mailbox]
+    Inbox --> Providers
     Services --> DB
     API --> Providers
     Jobs[APScheduler] --> Monitor[Saved-search monitor]
@@ -78,7 +91,7 @@ flowchart LR
     Bot --> Services
 ```
 
-The backend separates providers, repositories, schemas, ranking, agent orchestration, MCP transport and notification delivery. SQLAlchemy 2 models and an Alembic migration cover eleven application tables. The Next.js client uses TypeScript, Tailwind CSS, an adapted shadcn/ui button, TanStack Query, Recharts and Lucide. Fonts and imagery ship with the frontend.
+The backend separates providers, repositories, schemas, ranking, agent orchestration, MCP transport and notification delivery. SQLAlchemy 2 models and Alembic migrations cover twelve application tables. The Next.js client uses TypeScript, Tailwind CSS, an adapted shadcn/ui button, TanStack Query, Recharts and Lucide. Fonts and imagery ship with the frontend.
 
 ### Deal Score
 
@@ -157,6 +170,6 @@ For a running Compose stack use `docker compose exec -T api python -m tests.smok
 ## Limits and roadmap
 
 - The local parser recognizes common phrases, demo models and several Austrian cities. Arbitrary German descriptions, unsupported place names and short product aliases can need explicit filters. The current agent returns up to 200 ranked results per query.
-- The demo inventory stays fixed after seeding. Real price updates require another authorized import. Imported offers have a placeholder unless a local demo image exists. No automatic inbox or marketplace access is configured.
+- The demo inventory stays fixed after seeding. A newer email or manual import for the same listing can update the price. Availability and changes absent from alerts are unknown. Email images are never requested. Check the listing yourself before making a decision.
 - The app targets a small private collection with one API worker. The workspace loads its inventory into memory. For larger deployments the next steps are paginated database queries, a separate scheduler and authenticated profiles.
 - Planned improvements include richer specification normalization, an authorized partner feed if available, and additional coverage of Austrian localities and postal codes.

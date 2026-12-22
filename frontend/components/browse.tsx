@@ -1,4 +1,6 @@
 import { useState, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { MarketLink } from "./market-link";
 import {
   Sparkles,
   ArrowRight,
@@ -30,6 +32,8 @@ import {
   cities,
   Saved,
   date,
+  api,
+  type Results,
 } from "@/lib/data";
 
 export function Photo({ item: x }: { item: Listing }) {
@@ -117,7 +121,9 @@ export function Grid({ items }: { items: Listing[] }) {
                   <i />{" "}
                   {x.source === "demo"
                     ? t("Демо", "Demo", "Demo")
-                    : t("Импорт", "Imported", "Import")}
+                    : x.source === "willhaben"
+                      ? "Willhaben"
+                      : t("Импорт", "Imported", "Import")}
                 </div>
               </div>
             </a>
@@ -239,6 +245,7 @@ export function SavedRow({
               ? t("Цель ", "Target ", "Ziel ") + money(x.target)
               : "",
             x.filters.source === "demo" ? t("Демо", "Demo", "Demo") : "",
+            x.filters.source === "willhaben" ? "Willhaben" : "",
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -246,6 +253,7 @@ export function SavedRow({
       </button>
       {manage ? (
         <>
+          <MarketLink filters={x.filters} compact />
           <button
             className={"state " + (!x.active ? "paused" : "")}
             onClick={() => task("saved/" + x.id + "?active=" + !x.active)}
@@ -316,15 +324,21 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   );
 }
 export function Home() {
-  const { t, data, search, go, items } = useStore(),
+  const { t, data, search, go, items: allItems } = useStore(),
     [value, set] = useState(""),
     [days, period] = useState(7);
+  const items = data.mailbox.configured
+    ? allItems.filter((x) => x.source === "willhaben")
+    : allItems;
   const [stamp] = useState(() => Date.now());
   const recent = (s: string) => stamp - Date.parse(s) < days * 86400000;
   const distinct = items
     .filter((x, i) => items.findIndex((y) => y.model === x.model) === i)
     .slice(0, 4);
-  const active = data.saved.filter((s) => s.active);
+  const active = data.saved.filter(
+    (s) =>
+      s.active && (!data.mailbox.configured || s.filters.source !== "demo"),
+  );
   const fresh = items.filter((x) => recent(x.created));
   const drops = items
     .filter(
@@ -439,7 +453,23 @@ export function Home() {
         title={t("Лучшие находки", "Top deals", "Beste Angebote")}
         click={() => search("")}
       />
-      <Grid items={distinct} />
+      {distinct.length ? (
+        <Grid items={distinct} />
+      ) : (
+        <section className="panel">
+          <h3>
+            {t(
+              "Объявлений Willhaben пока нет",
+              "No Willhaben listings yet",
+              "Noch keine willhaben-Anzeigen",
+            )}
+          </h3>
+          <button className="link mt-3" onClick={() => go("willhaben")}>
+            {t("Настроить автопоиск", "Set up alerts", "Suchagent einrichten")}{" "}
+            <ArrowRight size={16} />
+          </button>
+        </section>
+      )}
       <div className="twocol">
         <section className="panel">
           <Section
@@ -476,8 +506,22 @@ export function Home() {
   );
 }
 export function Search() {
-  const { t, results, search, filters, query, pending, error, task, items } =
-    useStore();
+  const {
+    t,
+    results,
+    search,
+    filters,
+    query,
+    pending,
+    error,
+    task,
+    items: allItems,
+    data,
+    go,
+  } = useStore();
+  const items = data.mailbox.configured
+    ? allItems.filter((x) => x.source === "willhaben")
+    : allItems;
   const [value, set] = useState(query),
     [f, update] = useState<Filters>(results?.filters || filters),
     [expand, toggle] = useState(false),
@@ -486,9 +530,22 @@ export function Search() {
   const [stamp] = useState(() => Date.now());
   const [view, setView] = useState(() => location.hash.split("/")[1] || "");
   const editor = useRef<HTMLFormElement>(null);
-  const selected = results?.filters || filters;
+  const defaults: Filters = data.mailbox.configured
+    ? { source: "willhaben" }
+    : {};
+  const selected: Filters = {
+    ...(results?.filters || filters),
+    ...(!filters.source ? defaults : {}),
+  };
+  const updated = useQuery({
+    queryKey: ["willhaben-matches", selected],
+    queryFn: () =>
+      api<Results>("search", "POST", { filters: selected, limit: 200 }),
+    enabled: !!results && !view && selected.source === "willhaben",
+    refetchInterval: 60000,
+  });
   const [editing, edit] = useState(false);
-  const current = editing ? f : value === query ? selected : {};
+  const current = editing ? f : value === query ? selected : defaults;
   function submit() {
     setView("");
     if (editing && query === value && results) {
@@ -509,7 +566,10 @@ export function Search() {
           )
         : view.startsWith("new")
           ? items.filter((x) => recent(x.created))
-          : results?.items || items;
+          : selected.source === "willhaben" && results
+            ? (updated.data?.items ??
+              results.items.filter((x) => x.source === "willhaben"))
+            : results?.items || items;
   const sorted = [...shown].sort((a, b) =>
     sort === "price"
       ? a.price - b.price
@@ -517,6 +577,10 @@ export function Search() {
         ? Date.parse(b.created) - Date.parse(a.created)
         : b.score - a.score,
   );
+  const total =
+    selected.source === "willhaben"
+      ? (updated.data?.total ?? sorted.length)
+      : (results?.total ?? sorted.length);
   const fields = {
     category: t("Категория", "Category", "Kategorie"),
     brand: t("Бренд", "Brand", "Marke"),
@@ -563,6 +627,9 @@ export function Search() {
           {t("Сбросить", "Reset", "Löschen")}
         </Button>
         <div className="flex-1" />
+        {!view && results && value === query && (
+          <MarketLink filters={current} />
+        )}
         {!view && (
           <Button
             variant="outline"
@@ -660,6 +727,7 @@ export function Search() {
               onChange={(e) => change("source", e.target.value)}
             >
               <option value="all">{t("Все", "All", "Alle")}</option>
+              <option value="willhaben">Willhaben</option>
               <option value="demo">Demo</option>
               <option value="import">{t("Импорт", "Imports", "Import")}</option>
             </select>
@@ -721,9 +789,7 @@ export function Search() {
                 : t("Результаты", "Results", "Ergebnisse")}{" "}
           <span>
             {sorted.length}
-            {!view && results && results.total > sorted.length
-              ? " / " + results.total
-              : ""}
+            {!view && results && total > sorted.length ? " / " + total : ""}
           </span>
         </h2>
         <select
@@ -742,6 +808,17 @@ export function Search() {
       </div>
       {results && !view && (
         <div className="tags">
+          <button
+            type="button"
+            className="link"
+            onClick={() => go("willhaben")}
+          >
+            {t(
+              "Автопоиск Willhaben",
+              "Willhaben alerts",
+              "Willhaben-Suchagent",
+            )}
+          </button>
           {[
             selected.model,
             selected.city,
@@ -772,6 +849,27 @@ export function Search() {
             "Search failed. Check filters.",
             "Filter prüfen.",
           )}
+        </div>
+      ) : !sorted.length && !view && selected.source === "willhaben" ? (
+        <div className="panel empty">
+          <h3>
+            {t(
+              "Пока нет подходящих объявлений Willhaben",
+              "No matching Willhaben offers yet",
+              "Noch keine passenden willhaben-Angebote",
+            )}
+          </h3>
+          <p>
+            {t(
+              "Проверьте, что для этого поиска включены письма Suchagent. Новые совпадения появятся автоматически.",
+              "Enable Suchagent emails for this search. New matches will appear automatically.",
+              "E-Mails für diesen Suchagent aktivieren. Neue Treffer erscheinen automatisch.",
+            )}
+          </p>
+          <Button variant="outline" onClick={() => go("willhaben")}>
+            {t("Настроить автопоиск", "Set up alerts", "Suchagent einrichten")}
+            <ArrowRight />
+          </Button>
         </div>
       ) : !sorted.length ? (
         <Empty

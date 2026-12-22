@@ -1,5 +1,6 @@
 import os
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,8 +13,10 @@ from app.core.db import Session
 from app.mcp_server.server import mcp
 from app.models import Call, Listing, Notification, Run, Saved, User
 from app.providers.imports import ImportRequest, ingest
+from app.providers.inbox import Account
 from app.repositories.catalog import get
 from app.schemas.search import Preferences, Save, Search
+from app.services import alerts
 from app.services import catalog as svc
 from app.services.ranking import iso
 from app.workers.jobs import jobs
@@ -95,7 +98,7 @@ def draft(key: int):
 def workspace():
     with Session() as db:
         data = svc.search(db, Search(), workspace=True)
-        alerts = [
+        notifications = [
             dict(
                 id=x.id,
                 listing_id=x.listing_id,
@@ -112,7 +115,8 @@ def workspace():
             prefs=svc.preferences(db),
             favorites=svc.favorites(db),
             saved=svc.saved(db),
-            notifications=alerts,
+            notifications=notifications,
+            mailbox=alerts.status(),
             ai_ready=bool(os.getenv("OPENAI_API_KEY") and os.getenv("ENABLE_OPENAI") == "1"),
             telegram_ready=bool(
                 os.getenv("TELEGRAM_CHAT_ID", "").isdecimal()
@@ -180,6 +184,21 @@ def toggle(key: int, active: bool):
 def remove(key: int):
     with Session.begin() as db:
         return svc.remove(db, key)
+
+
+@app.get("/api/willhaben")
+def alert_status():
+    return alerts.status()
+
+
+@app.post("/api/willhaben/connect")
+def connect_alerts(account: Account, persist: bool = False):
+    return alerts.action("connect", account, persist)
+
+
+@app.post("/api/willhaben/{command}")
+def alert_action(command: Literal["sync", "pause", "resume", "disconnect"]):
+    return alerts.action(command)
 
 
 @app.post("/api/import")

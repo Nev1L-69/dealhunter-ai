@@ -1,6 +1,15 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, CheckConstraint, DateTime, ForeignKey, Index, Numeric, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -99,6 +108,15 @@ class Analysis(Base):
     __tablename__ = "ai_analyses"
     content_hash: Mapped[str] = mapped_column(unique=True)
     data: Mapped[dict] = mapped_column(JSON)
+
+
+class Mailbox(Base):
+    __tablename__ = "alert_mailboxes"
+    fingerprint: Mapped[str] = mapped_column(unique=True)
+    validity: Mapped[str] = mapped_column(default="")
+    last_uid: Mapped[int] = mapped_column(BigInteger, default=0)
+    paused: Mapped[bool] = mapped_column(default=False)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
 class Notification(Base):

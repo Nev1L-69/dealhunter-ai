@@ -23,7 +23,7 @@ class Filters(Data):
     required_features: Terms = []
     excluded_features: Terms = []
     delivery_available: bool | None = None
-    source: Literal["demo", "import", "all"] = "all"
+    source: Literal["demo", "import", "all", "willhaben"] = "all"
 
     @model_validator(mode="after")
     def consistent(self) -> Self:

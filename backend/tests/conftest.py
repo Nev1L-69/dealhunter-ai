@@ -11,6 +11,9 @@ os.environ.update(
     TELEGRAM_CHAT_ID="",
     TELEGRAM_BOT_TOKEN="",
     TESTING="1",
+    WH_NATIVE_ENV="",
+    WH_APP_PASSWORD="",
+    WH_USER="",
 )
 from app.core.db import Session, engine  # noqa: E402
 from app.models import Base  # noqa: E402

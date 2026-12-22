@@ -73,6 +73,24 @@ export interface Preferences {
   ai: boolean;
 }
 export interface Workspace extends Results {
+  mailbox: {
+    configured: boolean;
+    mode: string;
+    provider?: string;
+    providers: string[];
+    can_remember: boolean;
+    busy: boolean;
+    paused: boolean;
+    interval: number;
+    state: {
+      checked?: string;
+      last_offer?: string;
+      error?: string;
+      offers?: number;
+      messages?: number;
+      skipped?: number;
+    };
+  };
   prefs: Preferences;
   favorites: number[];
   saved: Saved[];

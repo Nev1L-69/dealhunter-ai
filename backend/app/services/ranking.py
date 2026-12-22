@@ -42,6 +42,8 @@ def distance(a, b):
 
 
 def matches(x, f):
+    if f.source == "willhaben" and x.source != "willhaben":
+        return False
     if f.source != "all" and (f.source == "demo") != (x.source == "demo"):
         return False
     if (

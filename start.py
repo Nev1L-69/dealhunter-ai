@@ -84,6 +84,10 @@ def main():
     shutil.copytree(WEB / "public", BUNDLE / "public", dirs_exist_ok=True)
     shutil.copytree(WEB / ".next/static", BUNDLE / ".next/static", dirs_exist_ok=True)
     env = dict(os.environ, PYTHONUTF8="1", MCP_URL="http://127.0.0.1:8000/mcp")
+    if os.name == "nt":
+        env["WH_NATIVE_ENV"] = str(
+            Path(env["LOCALAPPDATA"]) / "DealHunterAI" / "willhaben.env"
+        )
     database(env)
     for cmd in [["alembic", "upgrade", "head"], ["app.seed"]]:
         subprocess.run([PY, "-m", *cmd], cwd=API, check=True, env=env)

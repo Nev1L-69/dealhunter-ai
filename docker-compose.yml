@@ -24,6 +24,10 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       MCP_URL: http://127.0.0.1:8000/mcp
+      WH_PROVIDER: ${WH_PROVIDER:-gmail}
+      WH_USER: ${WH_USER:-}
+      WH_APP_PASSWORD: ${WH_APP_PASSWORD:-}
+      WH_FOLDER: ${WH_FOLDER:-INBOX}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

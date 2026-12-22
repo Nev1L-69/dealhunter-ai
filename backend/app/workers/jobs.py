@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager, suppress
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.models import now
+from app.services.alerts import INTERVAL, check_mail
 from app.workers.monitor import tick
 
 
@@ -14,6 +16,14 @@ async def jobs():
         return
     scheduler = AsyncIOScheduler()
     scheduler.add_job(tick, "interval", seconds=60, max_instances=1, coalesce=True)
+    scheduler.add_job(
+        check_mail,
+        "interval",
+        minutes=INTERVAL,
+        next_run_time=now(),
+        max_instances=1,
+        coalesce=True,
+    )
     task = None
     if os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
         from app.notifications.telegram import configured_bot, poll, send_pending

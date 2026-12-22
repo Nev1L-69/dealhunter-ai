@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import re
+from datetime import UTC
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -207,8 +208,12 @@ class WillhabenProvider(ManualImportProvider):
 
 def ingest(db, data):
     provider = WillhabenProvider(data) if data.format == "willhaben" else ManualImportProvider(data)
+    return store_listings(db, provider.listings())
+
+
+def store_listings(db, listings, *, received=None):
     ids = []
-    for new in provider.listings():
+    for new in listings:
         x = db.scalar(
             select(Listing)
             .filter_by(source=new.source, external_id=new.external_id)
@@ -216,7 +221,19 @@ def ingest(db, data):
         )
         if not x:
             x = new
+            if received:
+                x.created = received
             db.add(x)
+        elif received:
+            # Brief alerts can refresh prices but must not erase richer manual details.
+            if x.history:
+                latest = x.history[-1].created
+                if (latest if latest.tzinfo else latest.replace(tzinfo=UTC)) >= received:
+                    continue
+            if x.price == new.price and (x.city or not new.city):
+                continue
+            x.price = new.price
+            x.city = x.city or new.city
         else:
             for field in (
                 "title",
@@ -235,7 +252,7 @@ def ingest(db, data):
             db.flush()
             x.attributes = list(new.attributes)
         if not x.history or x.history[-1].price != x.price:
-            x.history.append(Price(price=x.price))
+            x.history.append(Price(price=x.price, **({"created": received} if received else {})))
         db.flush()
         ids.append(x.id)
     return {"ids": list(dict.fromkeys(ids))}
